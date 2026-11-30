@@ -1427,3 +1427,65 @@ is not shipped as a fallback for this specific branch — it measured worse than
 
 Open: the 2 engine-level collision false-disputes; whether `deductions.py` should flag a found invoice whose
 receipt/shipment looks inconsistent with the claim as uncertain rather than final, independent of the agent.
+
+## 126. Closing the invoice-collision blind spot: the rule before the score
+
+What 125 left open: `deductions.py`'s exact invoice match (`upper(invoice_number) = upper(raw_invoice_ref)`)
+trusts whatever it finds. A corrupted reference that happens to land on a *different* real invoice (dense
+sequential numbers, ~1,040 of them in one world) makes the engine compute a shortage's or a late fee's support
+from the wrong invoice's receipt or shipment — confidently, using real data, which is why it looked like solid
+reasoning in 125 rather than an obvious bug. This is an engine fix (`cpgos/finance/deductions.py`), not an agent
+or retrieval one: nothing here touches `investigate.py` or `retrieval.py`.
+
+**The check**, `_invoice_consistent()`, runs the moment an exact match is found, before anything is computed
+from it, and only on fields the claim actually has (a field that's simply unknown, like a store damaged away,
+is skipped, never counted as a mismatch — this guards against trusting the *wrong* record, not against an
+*incomplete* one):
+
+1. **Store.** If the claim names a store, it must be the invoice's ship-to store.
+2. **SKU on the invoice** (shortage only; a late fee has no SKU). The claimed SKU must actually be a line on
+   the matched invoice.
+3. **Timing.** The invoice cannot be dated after the deduction was taken, and not more than 120 days before it
+   — a round, independently-chosen bound, not fit to this generator's own 5-60 day window.
+4. **Amount.** A shortage cannot claim more than that invoice line's full value (quantity × unit price) plus 5%
+   slack; a late fee cannot claim more than the published `late_shipment_fee` term plus 5% slack.
+
+Any failure reclassifies the claim as `shortage_invoice_inconsistent` / `late_fee_invoice_inconsistent`,
+verdict `needs_evidence` (the `Assessment` default — recoverable 0, supported unset): never a dispute computed
+from a match that might be wrong. `cpgos/agent/investigate.py`'s existing fallback already turns any
+`needs_evidence` rule into a request, so the agent needed no code change for this to work; two entries were
+added to its `REQUESTS` dict only for a more specific message. `assess_all()` takes `consistency_check: bool =
+False`: default off reproduces today's engine exactly (every existing test and `make reconcile` unaffected)
+until this is scored and, if it wins, shipped by flipping the default.
+
+**Scored only on fresh worlds never used for the Texas/Wisconsin report before** (`make consistency-seeds`,
+mirroring `cpgos/agent/seeds.py`'s pattern exactly: `cpgos/finance/consistency_seeds.py`, world seeds 301+,
+evidence seeds 3001+ — neither agent-seeds' range, 101+/2001+, nor the main world's, 7), today's engine
+(`consistency_check=False`) against the engine with the check (`True`), same claims, exact McNemar test. Ship
+(flip the default to `True`, bump `ENGINE_VERSION`) only if false disputes go down without false approvals
+going up; report the honest result either way, as agreed before running it.
+
+**Scored on 8 fresh worlds (`make consistency-seeds`, report 50), 2,944 claims nobody had tuned anything on:**
+
+| | Today (`consistency_check=False`) | With the check (`True`) |
+|---|---|---|
+| False disputes (valid claims disputed) | 40/730 = 5.5% [4.1%, 7.4%] | 27/712 = 3.8% [2.6%, 5.5%] |
+| False approvals (invalid claims accepted) | 7/1598 = 0.4% | 7/1598 = 0.4%, unchanged |
+
+Paired on the same claims: of the 13 where exactly one engine was wrong about a false dispute, all 13 were
+today's engine, none were the check's (exact McNemar p = 0.0002). Zero of today's false approvals changed
+either way. Of today's 40 false disputes, the check left 27 untouched (real arithmetic disputes, nothing to do
+with a wrong invoice -- this fix does not claim to catch those) and converted 13 into a request, never into an
+acceptance -- `old_false_disputes_became: {"dispute": 27, "undecided": 13, "accept": 0}`. It introduced exactly
+0 new false disputes across all 8 worlds. On the Texas/Wisconsin claims specifically (1,597 of the 2,944): false
+disputes 17/418 (4.1%) to 10/407 (2.5%), p = 0.0156; false approvals 2/818 both ways, unchanged.
+
+**Shipped.** `consistency_check` now defaults to `True` (`ENGINE_VERSION` "deductions-2.2.0"); every existing
+test passed unchanged under the new default (the check only ever activates on an actual collision, which none
+of the small fixture worlds happen to produce), and `cpgos/agent/investigate.py` needed no code change at all
+for the fix to take effect -- its existing fallback already turns any `needs_evidence` rule into a request; two
+`REQUESTS` entries were added only for a clearer message. `make reconcile` on the main database now reflects
+it: the two collision claims from decision 125 (R-0000041, R-0000740) request the invoice instead of disputing.
+
+Open: the 27 false disputes per world the check does not touch are ordinary arithmetic disagreements with the
+answer key, a different problem than a wrong invoice; closing that gap is future work, not this one.

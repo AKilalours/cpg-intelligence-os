@@ -191,3 +191,89 @@ def test_iso_week_count():
     assert ded._iso_weeks(date(2015, 3, 2), date(2015, 3, 8)) == 1
     assert ded._iso_weeks(date(2015, 3, 2), date(2015, 3, 29)) == 4
     assert ded._iso_weeks(date(2015, 3, 3), date(2015, 3, 8)) == 0
+
+
+# ---------- invoice-consistency check (docs/decisions.md 126) ----------
+
+def _shortage_claim(conn) -> int:
+    did = conn.execute("""SELECT d.deduction_id FROM deduction d JOIN deduction_code c USING (deduction_code_id)
+                         WHERE c.code = 'IA' AND upper(d.raw_reason) LIKE '%SHORT%' LIMIT 1""").fetchone()
+    assert did, "scenario did not occur"
+    return did[0]
+
+
+def _a_different_store_invoice(conn, true_invoice_id: int) -> int:
+    """Another real invoice at a different store, so pointing a claim at it is a genuine collision."""
+    store = conn.execute("SELECT store_id FROM invoice WHERE invoice_id = %s", (true_invoice_id,)).fetchone()[0]
+    other = conn.execute("SELECT invoice_id FROM invoice WHERE store_id != %s LIMIT 1", (store,)).fetchone()
+    assert other, "scenario did not occur"
+    return other[0]
+
+
+def test_consistency_check_catches_a_different_store_collision(conn, dup_world):
+    did = _shortage_claim(conn)
+    true_invoice = conn.execute(
+        "SELECT invoice_id FROM invoice WHERE invoice_number = (SELECT raw_invoice_ref FROM deduction WHERE deduction_id = %s)",
+        (did,)).fetchone()[0]
+    wrong_invoice, wrong_number = conn.execute(
+        "SELECT invoice_id, invoice_number FROM invoice WHERE invoice_id = %s", (_a_different_store_invoice(conn, true_invoice),)).fetchone()
+    conn.execute("UPDATE deduction SET raw_invoice_ref = %s WHERE deduction_id = %s", (wrong_number, did))
+
+    today = {a.deduction_id: a for a in ded.assess_all(conn, consistency_check=False)}[did]
+    checked = {a.deduction_id: a for a in ded.assess_all(conn, consistency_check=True)}[did]
+    assert not today.rule.endswith("_invoice_inconsistent")                  # the collision is invisible without the check
+    assert checked.rule == "shortage_invoice_inconsistent"
+    assert checked.verdict == "needs_evidence" and checked.recoverable == Decimal(0)
+    assert checked.evidence["invoice_id"] == wrong_invoice
+
+
+def test_consistency_check_is_on_by_default(conn, dup_world):
+    did = _shortage_claim(conn)
+    true_invoice = conn.execute(
+        "SELECT invoice_id FROM invoice WHERE invoice_number = (SELECT raw_invoice_ref FROM deduction WHERE deduction_id = %s)",
+        (did,)).fetchone()[0]
+    wrong_number = conn.execute("SELECT invoice_number FROM invoice WHERE invoice_id = %s",
+                                (_a_different_store_invoice(conn, true_invoice),)).fetchone()[0]
+    conn.execute("UPDATE deduction SET raw_invoice_ref = %s WHERE deduction_id = %s", (wrong_number, did))
+    default = {a.deduction_id: a for a in ded.assess_all(conn)}[did]
+    assert default.rule == "shortage_invoice_inconsistent"
+
+
+def test_an_unknown_store_is_skipped_not_treated_as_a_mismatch():
+    """A field the claim does not have (store damaged away) must not make a match look inconsistent on
+    that basis -- the check guards against trusting the wrong record, not an incomplete one."""
+    ok, why = ded._invoice_consistent(None, (1, "x", 999, date(2016, 5, 1)), "late_fee", None, None,
+                                      Decimal("250.00"), date(2016, 5, 15), {"late_shipment_fee": "250"})
+    assert ok, why
+
+
+def test_an_invoice_dated_after_the_deduction_is_inconsistent():
+    ok, why = ded._invoice_consistent(None, (1, "x", 5, date(2016, 6, 1)), "late_fee", 5, None,
+                                      Decimal("250.00"), date(2016, 5, 1), {})
+    assert not ok and why == "invoiced after the deduction was taken"
+
+
+def test_an_invoice_too_far_before_the_deduction_is_inconsistent():
+    ok, why = ded._invoice_consistent(None, (1, "x", 5, date(2016, 1, 1)), "late_fee", 5, None,
+                                      Decimal("250.00"), date(2016, 6, 1), {})
+    assert not ok and why == "invoiced too long before the deduction"
+
+
+def test_a_late_fee_far_above_the_published_fee_is_inconsistent():
+    ok, why = ded._invoice_consistent(None, (1, "x", 5, date(2016, 5, 1)), "late_fee", 5, None,
+                                      Decimal("5000.00"), date(2016, 5, 15), {"late_shipment_fee": "250"})
+    assert not ok and why == "claimed amount exceeds the published late fee"
+
+
+def test_consistency_never_converts_a_dispute_into_an_acceptance(conn, dup_world):
+    """The check only ever demotes a would-be dispute to a request; it must never flip a verdict to
+    valid on its own (docs/decisions.md 126: 0 of today's false disputes became an acceptance)."""
+    did = _shortage_claim(conn)
+    true_invoice = conn.execute(
+        "SELECT invoice_id FROM invoice WHERE invoice_number = (SELECT raw_invoice_ref FROM deduction WHERE deduction_id = %s)",
+        (did,)).fetchone()[0]
+    wrong_number = conn.execute("SELECT invoice_number FROM invoice WHERE invoice_id = %s",
+                                (_a_different_store_invoice(conn, true_invoice),)).fetchone()[0]
+    conn.execute("UPDATE deduction SET raw_invoice_ref = %s WHERE deduction_id = %s", (wrong_number, did))
+    checked = {a.deduction_id: a for a in ded.assess_all(conn, consistency_check=True)}[did]
+    assert checked.verdict != "valid"

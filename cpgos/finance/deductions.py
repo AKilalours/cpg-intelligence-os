@@ -26,7 +26,7 @@ from psycopg.types.json import Jsonb
 
 from cpgos.money import Money
 
-ENGINE_VERSION = "deductions-2.1.0"   # 2.1: double-dips named; any rejected repeat lists the claims it repeats
+ENGINE_VERSION = "deductions-2.2.0"   # 2.2: an exact invoice match is checked for consistency before being trusted
 
 # Assumptions, stated where they are used and shown in the docs.
 DISPUTE_HANDLING_COST = Decimal("25.00")   # analyst time per dispute; below this a dispute loses money
@@ -38,6 +38,41 @@ SCAN_BACK_TOLERANCE_PCT = Decimal("0.03")   # restatements are at most 3% (evide
 # on claims under $4 in the design region.
 SCAN_BACK_TOLERANCE_MIN = Decimal("0.05")
 URGENT_DAYS = 21                            # claims this close to the dispute deadline jump the queue
+
+# A shortage or late-fee claim's exact invoice match, checked before it is trusted (docs/decisions.md
+# 126): an invoice this old before the deduction, or an amount this far past what it could plausibly
+# justify, is treated as a coincidence, not a found record.
+CONSISTENCY_MAX_DAYS_BEFORE = 120
+CONSISTENCY_AMOUNT_SLACK = Decimal("0.05")
+
+
+def _invoice_consistent(conn: psycopg.Connection, inv: tuple, kind: str, store: int | None, sku: int | None,
+                        amount: Decimal, ddate: date, terms: dict) -> tuple[bool, str]:
+    """Whether the store, SKU, timing, and amount on a claim agree with the invoice an exact reference
+    match found -- a cheap check for the moment a corrupted digit coincidentally lands on a different
+    real invoice. A field the claim does not have (store damaged away, no SKU on a late fee) is
+    skipped, never treated as a mismatch: this guards against trusting the wrong record, not against
+    an incomplete one."""
+    invoice_id, _, inv_store, inv_date = inv
+    if store is not None and inv_store != store:
+        return False, "different store"
+    if inv_date > ddate:
+        return False, "invoiced after the deduction was taken"
+    if (ddate - inv_date).days > CONSISTENCY_MAX_DAYS_BEFORE:
+        return False, "invoiced too long before the deduction"
+    if kind == "shortage" and sku is not None:
+        line = conn.execute("SELECT quantity, unit_price FROM invoice_line WHERE invoice_id = %s AND sku_id = %s",
+                            (invoice_id, sku)).fetchone()
+        if line is None:
+            return False, "claimed SKU is not on this invoice"
+        qty, price = line
+        if amount > Money.of(price).times(int(qty)).amount * (1 + CONSISTENCY_AMOUNT_SLACK):
+            return False, "claimed amount exceeds the invoice line's value"
+    elif kind == "late_fee":
+        fee = Decimal(str(terms.get("late_shipment_fee", "0")))
+        if fee > 0 and amount > fee * (1 + CONSISTENCY_AMOUNT_SLACK):
+            return False, "claimed amount exceeds the published late fee"
+    return True, ""
 
 
 @dataclass
@@ -92,10 +127,17 @@ def _iso_weeks(lo: date, hi: date) -> int:
     return 0 if first > hi else (hi - first).days // 7 + 1
 
 
-def assess_all(conn: psycopg.Connection, partner_id: int | None = None) -> list[Assessment]:
+def assess_all(conn: psycopg.Connection, partner_id: int | None = None, consistency_check: bool = True) -> list[Assessment]:
     """Assess every deduction in claim order. Order matters: the first claim
     against a promotion, receipt line, or shipment uses up the support for it,
-    so a later duplicate is found by arithmetic rather than by string matching."""
+    so a later duplicate is found by arithmetic rather than by string matching.
+
+    consistency_check: whether a shortage or late-fee claim's exact invoice match is verified against
+    the claim before being trusted (docs/decisions.md 126). Default True ships it: scored once on 8
+    fresh worlds never used for the Texas/Wisconsin report before (`make consistency-seeds`), false
+    disputes fell from 5.5% to 3.8% (exact McNemar p = 0.0002) with no change to false approvals and
+    no new false dispute it ever introduced. Pass False to reproduce the engine exactly as it was
+    scored in decisions 1-125."""
     terms = defaultdict(dict)
     for pid, key, value in conn.execute("SELECT partner_id, term_key, value FROM trade_term"):
         terms[pid][key] = value
@@ -203,10 +245,17 @@ def assess_all(conn: psycopg.Connection, partner_id: int | None = None) -> list[
 
         elif kind in ("shortage", "late_fee"):
             inv = conn.execute(
-                "SELECT invoice_id, invoice_number FROM invoice WHERE partner_id = %s AND upper(invoice_number) = upper(%s)",
+                "SELECT invoice_id, invoice_number, store_id, invoice_date FROM invoice "
+                "WHERE partner_id = %s AND upper(invoice_number) = upper(%s)",
                 (partner, inv_ref or "")).fetchone()
+            consistent, why = True, ""
+            if inv is not None and consistency_check:
+                consistent, why = _invoice_consistent(conn, inv, kind, store, sku, amount, ddate, t)
             if inv is None:
                 a.rule, a.evidence = f"{kind}_invoice_not_found", {"raw_invoice_ref": inv_ref}
+            elif not consistent:
+                a.rule = f"{kind}_invoice_inconsistent"
+                a.evidence = {"invoice_id": inv[0], "invoice_number": inv[1], "raw_invoice_ref": inv_ref, "reason": why}
             elif kind == "shortage":
                 line = conn.execute(
                     """SELECT il.invoice_line_id, il.quantity, il.unit_price, r.units_received
