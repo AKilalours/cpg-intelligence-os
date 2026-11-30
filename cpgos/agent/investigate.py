@@ -39,6 +39,8 @@ REQUESTS = {   # what a supplier asks the retailer for, by engine rule
     "spoils_missing_fields": "store and period for the spoils claim",
     "shortage_invoice_not_found": "copy of the invoice the claim refers to",
     "late_fee_invoice_not_found": "copy of the invoice the claim refers to",
+    "shortage_invoice_inconsistent": "confirmation this claim is for the invoice it names (store, SKU, or date did not match cleanly)",
+    "late_fee_invoice_inconsistent": "confirmation this claim is for the invoice it names (store or date did not match cleanly)",
 }
 
 
