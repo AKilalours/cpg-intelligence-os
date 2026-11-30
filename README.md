@@ -28,6 +28,9 @@
 | Invoice fields | **99.89%** of accepted values right | 69.5% of invoices need no review |
 | Payments matched | **88.2%** automatically, **0 wrong** | the rest ranked by money at risk |
 | Deduction agent | **1** valid claim disputed in error | rules engine: **24** (p = 2e-6) |
+| Evidence retrieval | **57.9%** top-5 hit rate finding a damaged reference's real invoice | exact-match join alone: **0%** |
+| Invoice-collision fix | false disputes of valid claims: **3.8%**, down from 5.5% | same claims, 8 worlds (p = 0.0002) |
+| Model-chosen agent loop | **not shipped**: false disputes 5.1% vs today's playbook's 0% | same unseen claims, 2 worlds |
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | Lost sales | **50.9%** of test stock-out value found | 0.7% of real weeks flagged |
@@ -232,6 +235,50 @@ promotion end date keyed a week early. In both, the shelf price showed the promo
 so the agent asked for the agreement instead of disputing. A price drop can stop a dispute; it can
 never approve a claim. See [docs/phase3_agent.md](docs/phase3_agent.md).
 
+### Retrieval, a collision fix, and a model-chosen agent loop (measured, decisions 123-127)
+
+**Evidence retrieval** finds the record that decides a claim (a promotion, invoice, POS week, or
+earlier claim) by searching text instead of joining on a foreign key that is missing or damaged. Hand-
+rolled BM25 plus character n-gram fuzzy matching on a damaged invoice reference, both $0 and local.
+
+| Texas and Wisconsin claims | Top-5 hit rate |
+|---|---|
+| Decisive record found, references undamaged | **99.2%** (121 of 122) |
+| Decisive record found, reference itself damaged (typo, swap, missing prefix, blank) | **57.9%** (11 of 19) |
+| Same, exact-match join only (today's agent) | 0% |
+| Same, embeddings alone | 0% |
+
+The "Evidence found" panel on each case (`web/app/investigation/[id]`) shows this same ranked,
+kind-scoped search. See decisions 123-125.
+
+**Closing an invoice-collision blind spot.** The engine's exact invoice match trusted whatever it
+found; a corrupted reference occasionally landed on a different real invoice by coincidence, and the
+engine computed a dispute's support from the wrong invoice. A consistency check (store, SKU, timing,
+amount) now runs before anything is computed from a match. Shipped.
+
+| 8 fresh worlds, 2,944 claims | Today's exact match | With the consistency check |
+|---|---|---|
+| False disputes (valid claims disputed) | 40/730 = 5.5% | **27/712 = 3.8%** |
+| False approvals (invalid claims accepted) | 7/1,598 = 0.4% | 7/1,598 = 0.4%, unchanged |
+
+Paired on the same claims, exact McNemar **p = 0.0002**: every claim the two methods disagreed on
+favored the check, none favored today's engine. See decision 126.
+
+**A model-chosen agent loop, tried and reported honestly as a loss.** In place of the fixed if/elif
+playbook, a local model (`llama3.1:8b` through Ollama) picks which tool to call next, claim by claim,
+under the same read-only guardrails and the same rule that a model never supplies a dollar figure.
+
+| 2 fresh worlds, 349 claims not already valid | Today's playbook | Model-chosen loop |
+|---|---|---|
+| False disputes, of that method's own disputes | 0/176 = 0% | **4/78 = 5.1%**, worse |
+| False approvals, of that method's own accepts | 0/6 | 0/6, tied |
+| Mean tool calls per claim | 0 (fixed code) | 4.89 of a 5-step budget |
+
+Every disagreement favored today's playbook. Reading the 4 wrong claims: 3 needed the specific check
+that an overclaim past a promotion's recorded end is still valid if the shelf price stayed promotional
+after it, and the model did not reliably make that two-hop inference from generic tool summaries. **Not
+shipped**: `investigate()`'s default stays the fixed playbook. See decision 127.
+
 ## Phase 4 so far: automatic posting only where it is earned (measured)
 
 Addition 11. Like a new hire in accounts receivable: every match is checked at first, they post on their
@@ -310,17 +357,22 @@ were committed. Metric: M5's RMSSE, weighted by each series' dollar sales.
 | Naive (last week) | 1.031 | -4.8% |
 | Croston / SBA / TSB (intermittent-demand methods) | 0.917 / 0.920 / 0.898 | |
 | Exponential smoothing, rate chosen per series | 0.894 | -3.5% |
+| AutoARIMA / AutoETS / AutoTheta (`statsforecast`, 90.0% of series eligible) | 0.903 / 0.910 / 0.919 | |
 | **Global LightGBM** (Tweedie; planned price, calendar, growth) | **0.855** | -3.5% |
 
 LightGBM is 4.4% better than exponential smoothing (paired 95% bootstrap interval 3.6% to 5.2%), 4.7% better
 than TSB, and 37% better than seasonal naive, and best in three of four demand classes (a combination edges it
-on lumpy items). What the development origins taught, before the test: per-series best-fit selection
-overfits (chosen on 24 weeks per series it lost to using one method everywhere, 0.968 against 0.918); the
-gain over smoothing came from what a brand knows in advance (its planned price and the calendar), not from
-the model alone; and the more elaborate selection strategies were not proven better than one global model,
-so the simpler one ships. One function builds features for training and forecasting, and tests prove no
-future sales reach a feature. Stated: M5's weekly sell price stands in for a brand's promotion plan; no
-Prophet or ARIMA; a small under-forecast remains. See decision 103 and reports/forecast-1.0.0_test.json.
+on lumpy items). AutoARIMA, AutoETS, and AutoTheta joined the comparison in decision 128, scored once on the
+same held-out weeks on the 90.0% of series with a complete recent history they need to fit at all (a series
+with a gap gets no number from them, never a zero); LightGBM beat all three by 5.3% to 7.0%, a margin whose
+confidence interval excludes zero in every case, so what ships did not change. What the development origins
+taught, before the test: per-series best-fit selection overfits (chosen on 24 weeks per series it lost to
+using one method everywhere, 0.968 against 0.918); the gain over smoothing came from what a brand knows in
+advance (its planned price and the calendar), not from the model alone; and the more elaborate selection
+strategies were not proven better than one global model, so the simpler one ships. One function builds
+features for training and forecasting, and tests prove no future sales reach a feature. Stated: M5's weekly
+sell price stands in for a brand's promotion plan; no Prophet; a small under-forecast remains. See decisions
+103 and 128, and reports/forecast-1.1.0_test.json.
 
 ### Promotions: will a price cut pay back? (addition 10)
 

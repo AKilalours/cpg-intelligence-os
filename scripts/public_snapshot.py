@@ -122,6 +122,7 @@ def main() -> int:
     for c in g("/api/cases"):
         g(f"/api/cases/{c['case_id']}", required=False)
         g(f"/api/cases/{c['case_id']}/picture", required=False)
+        g(f"/api/cases/{c['case_id']}/evidence", required=False)
 
     # Planning
     keys = g("/api/sales/series-keys?limit=25")

@@ -34,19 +34,25 @@ New York with relocation.
 | Responsibility (both postings) | Evidence in this project | Score | What would close the gap |
 |---|---|---|---|
 | LLM systems turning messy financial documents into typed, validated data | Three-reader invoice cascade (OCR, on-premises and hosted vision models), confidence routing, human review, a regression gate that replays every correction; 99.89% of accepted values right on held-out layouts | 9/10 | More layouts (dozens today, hundreds in production) |
-| Agentic workflows over fragmented systems, with eval harnesses and guardrails | Investigation agent with database-enforced roles (it cannot change a ledger value); 1 valid claim wrongly disputed against the rules engine's 24 on 8 held-out ledgers (p = 2e-6); error budget and drift alarms | 7/10 | A model-chosen tool loop and retrieval over contracts and backup (planned step 3) |
-| Forecasting thousands of intermittent series; classical and boosted; rolling-origin backtests | 30,490 real M5 series; SES, Croston, SBA, TSB, LightGBM; 4 rolling origins; 4.4% lower WRMSSE than smoothing on test weeks scored once; calibrated 80% ranges (79.5%) | 9/10 | ARIMA-family and Prophet baselines (named as nice-to-have); hierarchy reconciliation |
+| Agentic workflows over fragmented systems, with eval harnesses and guardrails | Investigation agent with database-enforced roles (it cannot change a ledger value); hybrid BM25 + character n-gram fuzzy retrieval over promotion, POS, and invoice evidence, shipped as the production path when an exact key doesn't match (57.9% of damaged invoice references found vs. 0% by exact match, decisions 123-125); an invoice-consistency check that cut false disputes 5.5% to 3.8% on fresh held-out worlds (exact paired test, p = 0.0002, decision 126); a model-chosen tool loop built and scored on fresh worlds against the fixed playbook, and honestly not shipped because it disputed more valid claims, not fewer (decision 127); error budget and drift alarms | 9/10 | Give the model loop the one specific cross-reference decision 127 found it was missing, then re-score |
+| Forecasting thousands of intermittent series; classical and boosted; rolling-origin backtests | 30,490 real M5 series; SES, Croston, SBA, TSB, LightGBM, and AutoARIMA/AutoETS/AutoTheta (decision 128); 4 rolling origins; 4.4% lower WRMSSE than smoothing on test weeks scored once; calibrated 80% ranges (79.5%) | 9/10 | Prophet; hierarchy reconciliation |
 | Baselining, outlier and anomaly detection, entity reconciliation, heterogeneous ingestion | Lost-sales detector (negative binomial, 50.9% of test stock-out value at a 0.7% flag rate); drift monitors with exact tests; cash matching; four real datasets with contracts and quarantine | 8/10 | Fuzzy entity resolution (retailer and SKU name variants) |
-| Eval datasets, benchmarks and monitoring for systems without one right answer | Rules written before scoring, held-out data scored once, paired tests, CI, error budget enforced by the database | 10/10 | Strongest part |
+| Eval datasets, benchmarks and monitoring for systems without one right answer | Rules written before scoring, held-out data scored once, paired tests, CI, error budget enforced by the database; a model-chosen agent loop scored and correctly not shipped when it measured worse (decision 127) | 10/10 | Strongest part |
 | Required: evaluation habits, leakage and train/serve skew | Leakage tests; one feature function for training and serving (tested) | 10/10 | |
-| Required: product sense, simpler wins | Smoothing kept where it wins; LoRA rejected (45.9% on unseen wording); promotion model not shipped because it lost to a no-lift baseline | 10/10 | |
-| Nice to have: RAG or retrieval in production | None yet | 3/10 | Retrieval over deduction backup and promotion agreements, scored on held-out claims |
-| Nice to have: startup pace | Shipped solo, with CI, a public copy, and a decision log of 120 entries | 8/10 | |
+| Required: product sense, simpler wins | Smoothing kept where it wins; LoRA rejected (45.9% on unseen wording); promotion model not shipped because it lost to a no-lift baseline; a model-chosen agent loop not shipped because it disputed more valid claims (decision 127) | 10/10 | |
+| Nice to have: RAG or retrieval in production | Hybrid BM25 + character n-gram fuzzy matching over promotion, POS, and invoice records, shipped as the production path for an invoice reference that doesn't match exactly, measured on a held-out reference-damage set (decisions 123-125) | 8/10 | Retrieval over literal contract and backup documents, not only structured records rendered as text |
+| Nice to have: startup pace | Shipped solo, with CI, a public copy, and a decision log past 120 entries | 8/10 | |
 
-**Honest overall.** For the Applied AI/ML Engineer role the project covers every responsibility, and the two
-real gaps (retrieval, a model-chosen agent loop) are already the next two planned pieces of work. For the Senior
-role the project shows the skills, but no project can supply the years of production experience the posting
-requires; present it as evidence of senior-level judgement and apply to both, leading with the Applied role.
+**Honest overall.** For the Applied AI/ML Engineer role the project covers every responsibility. The two gaps
+named in the last review are both closed with measured, honest results, not claims: retrieval is shipped and
+measured (decisions 123-125), and a model-chosen agent loop was built, scored on fresh worlds against today's
+fixed playbook, and correctly not shipped because it measured worse, not merely not-better (decision 127) --
+exactly the evaluation discipline the role asks for. AutoARIMA, AutoETS, and AutoTheta joined the forecasting
+backtest the same way (decision 128): all three were scored once on the held-out final 8 weeks and LightGBM beat
+every one of them, by a margin whose confidence interval excludes zero, so what ships did not change -- another
+honest result, not a claim. For the Senior role the project shows the skills, but no project can supply the years
+of production experience the posting requires; present it as evidence of senior-level judgement and apply to
+both, leading with the Applied role.
 
 ## 3. What would add the most value for a Confido customer, and why
 
@@ -62,9 +68,14 @@ company's stated roadmap.
    predict what each scan-back claim should be; a claim far above its expectation is pre-flagged. This is the
    "forecast, trade spend and deductions agree" idea made concrete. Scored on the finance worlds (generated
    claims on real M5 sales, labelled as such).
-3. **A model-driven agent loop for disputes.** The model picks which tool to call next (claim, promotions, POS,
-   shelf prices, earlier claims), assembles the backup packet and drafts the dispute; measured with the existing
-   harness against today's fixed agent on the same unseen claims. Maps to Auto-Disputes and to "zero-click".
+3. **Retrieval and a model-chosen agent loop for disputes -- tried, and reported honestly either way.**
+   Evidence retrieval (hybrid BM25 + fuzzy matching over promotion, POS, and invoice records) is shipped as the
+   production path when a key doesn't match exactly, and measured: 57.9% of damaged invoice references found
+   against 0% by exact match (decisions 123-125). A model-chosen tool loop -- the model picks which tool to
+   call next (promotions, pos, invoice, earlier claims, retrieval) instead of a fixed playbook -- was built and
+   scored against today's agent on fresh, unseen claims; it disputed more valid claims, not fewer, so it was
+   not shipped (decision 127). Maps to Auto-Disputes and to "zero-click"; the honest result is the point, not a
+   forced win.
 4. **An impact model, inside the app.** A brand enters its annual gross sales; the page multiplies by sourced
    industry ranges and by this project's measured rates, and shows dollars and hours as ranges, with every input
    adjustable and every source linked.
@@ -78,9 +89,11 @@ For a brand with annual gross sales S:
 - Invalid share of deduction value = v, 5% to 10% (HighRadius).
 - Recoverable dollars at stake = S x d x v. For S = $50M: $50M x 5% x 5% = $125K at the low end, to
   $50M x 15% x 10% = $750K at the high end, per year.
-- What this project's agent changes is measured, not assumed: on unseen worlds it disputed 1 valid claim against
-  the rules engine's 24 (fewer wrongful disputes, so less retailer friction and fewer clawbacks), and the rules
-  plus agent never approved an invalid claim the rules approved. The model will apply only measured rates.
+- What this project's engine and agent change is measured, not assumed: closing one blind spot in the engine's
+  invoice match (decision 126) took false disputes of valid claims from 5.5% to 3.8% on 8 unseen worlds (p =
+  0.0002), with false approvals unchanged, and evidence retrieval (decisions 123-125) now surfaces the record
+  that actually decides a claim 57.9% of the time in the top 5, including when that record itself is damaged.
+  The model will apply only measured rates.
 - Analyst time: HighRadius reports about 20 deductions resolved per analyst per day; the share of work the system
   settles with no person is measured per module (for example 88.2% of payment lines posted with no person, 0 wrong).
 
