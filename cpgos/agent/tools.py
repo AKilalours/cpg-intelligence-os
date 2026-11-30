@@ -68,6 +68,23 @@ class Tools:
                                              ORDER BY obs_date""",
                           (store, sku, p0 - timedelta(days=7 * (PRIOR_WEEKS + 1)), p1))
 
+    def invoice_line(self, invoice_id: int, sku: int) -> dict | None:
+        """One invoice line and what the receipt (as provided) shows for it."""
+        r = self._rows("invoice_line", """SELECT il.invoice_line_id, il.quantity, il.unit_price, r.units_received
+                                          FROM invoice_line il LEFT JOIN observed.receipt_line r USING (invoice_line_id)
+                                          WHERE il.invoice_id = %s AND il.sku_id = %s""", (invoice_id, sku))
+        return r[0] if r else None
+
+    def shipment(self, invoice_id: int) -> dict | None:
+        """The delivery record (as provided) for an invoice."""
+        r = self._rows("shipment", "SELECT scheduled_date, delivered_date FROM observed.shipment WHERE invoice_id = %s",
+                       (invoice_id,))
+        return r[0] if r else None
+
+    def trade_term(self, partner: int, key: str) -> Decimal | None:
+        r = self._rows("trade_term", "SELECT value FROM trade_term WHERE partner_id = %s AND term_key = %s", (partner, key))
+        return Decimal(r[0]["value"]) if r else None
+
     def accepted_against(self, promotion_ids: list[int], before_claim: str) -> Decimal:
         """Dollars the engine already accepted against these promotions on earlier claims."""
         if not promotion_ids:

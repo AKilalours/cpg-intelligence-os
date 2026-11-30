@@ -14,6 +14,7 @@ from cpgos.agent.evidence_gold import gold_records
 from cpgos.agent.retrieval import Retriever, build_corpus, claim_query
 from cpgos.agent.score import score as score_agent
 from cpgos.agent.tools import Tools
+from cpgos.finance.deductions import _kind
 from cpgos.finance.evaluate import DESIGN_REGIONS, REPORT_REGIONS, rate
 
 EVIDENCE_SCORE_VERSION = "evidence-score-1.0.0"
@@ -23,8 +24,9 @@ CONFIGS = {"bm25_only": {"use_embeddings": False, "alpha": 1.0},
 
 
 def build_retriever(conn: psycopg.Connection, partner_id: int, use_embeddings: bool = True, alpha: float = 0.5,
-                    mode: str | None = None) -> Retriever:
-    return Retriever(build_corpus(conn, partner_id), use_embeddings=use_embeddings, alpha=alpha, mode=mode)
+                    mode: str | None = None, fuzzy_ref: bool = False, beta: float = 0.5) -> Retriever:
+    return Retriever(build_corpus(conn, partner_id), use_embeddings=use_embeddings, alpha=alpha, mode=mode,
+                     fuzzy_ref=fuzzy_ref, beta=beta)
 
 
 def _claims(conn: psycopg.Connection, ids: list[int]) -> dict[int, dict]:
@@ -51,7 +53,12 @@ def _hit_block(ids: list[int], gold: dict, claims: dict, retriever: Retriever) -
     recall_sum = 0.0
     ranks: list[int] = []
     for d in scoped:
-        kinds = {"promotion"} if gold[d]["category"] == "promotion" else {"invoice"}
+        # The kind to search comes from the claim's own code and reason text (_kind), never from the
+        # gold category: using the answer key to decide where to look, even though it happens to agree
+        # with the claim's own type today, is a methodology smell a reviewer should be able to rule out
+        # by reading this line, not by checking that it's redundant (docs/decisions.md 125).
+        k = _kind(claims[d]["code"], claims[d]["raw_reason"])
+        kinds = {"promotion"} if k == "scan_back" else {"invoice"}
         order = [h.card.key for h in retriever.search(claim_query(claims[d]), top_k=len(retriever.cards), kinds=kinds)]
         top5 = set(order[:5])
         gkeys = gold[d]["keys"]

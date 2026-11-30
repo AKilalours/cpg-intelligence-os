@@ -104,6 +104,48 @@ def test_overlay_is_applied_once_and_replace_is_explicit(world):
     assert n == first["changes"]                                            # replaced, not doubled
 
 
+def test_a_damaged_reference_leaves_the_record_untouched(world):
+    rep = EV.degrade(world, EV.EvidenceConfig(**{k: 0.0 for k in EV.EvidenceConfig.__dataclass_fields__
+                                                 if k.startswith("p_")} | {"p_ref_typo": 1.0}))
+    assert rep["claim_refs"]["typo"] > 0
+    row = world.execute(
+        """SELECT d.raw_invoice_ref, o.raw_invoice_ref FROM evidence.claim_ref_damage rd
+           JOIN deduction d USING (deduction_id) JOIN observed.deduction o USING (deduction_id) LIMIT 1""").fetchone()
+    true_ref, damaged_ref = row
+    assert true_ref != damaged_ref                                 # the view shows the typo
+    assert world.execute("SELECT raw_invoice_ref FROM deduction WHERE raw_invoice_ref = %s", (true_ref,)).fetchone()
+    with world.transaction():
+        world.execute("SET LOCAL ROLE cpgos_engine")
+        seen = world.execute("SELECT raw_invoice_ref FROM observed.deduction WHERE raw_invoice_ref = %s",
+                             (damaged_ref,)).fetchone()
+        assert seen is not None                                    # the engine reads the damaged value too
+
+
+def test_a_blank_reference_is_null_not_the_true_one(world):
+    rep = EV.degrade(world, EV.EvidenceConfig(**{k: 0.0 for k in EV.EvidenceConfig.__dataclass_fields__
+                                                 if k.startswith("p_")} | {"p_ref_blank": 1.0}))
+    assert rep["claim_refs"]["blank_ref"] > 0
+    row = world.execute(
+        """SELECT o.raw_invoice_ref FROM evidence.claim_ref_damage rd JOIN observed.deduction o USING (deduction_id)
+           WHERE rd.kind = 'blank_ref' LIMIT 1""").fetchone()
+    assert row[0] is None
+
+
+@pytest.mark.parametrize("fn,ref,expect_changed", [
+    (EV._typo, "NP1048109", True),
+    (EV._transposed_digits, "NP1048109", True),
+])
+def test_reference_corruptions_change_a_digit_not_the_shape(fn, ref, expect_changed):
+    out = fn(0.37, ref)
+    assert len(out) == len(ref) and out[:2] == "NP"
+    assert (out != ref) == expect_changed
+
+
+def test_missing_prefix_drops_only_leading_letters():
+    assert EV._missing_prefix("NP1048109") == "1048109"
+    assert EV._missing_prefix("1048109") == "1048109"              # nothing to drop
+
+
 def test_one_extra_record_changes_only_its_own_fate():
     # With a sequential random stream, one extra row shifts every draw after it. With hashing it cannot.
     keys = [f"KeHE|CA_{i}|FOODS_1_00{i % 9}|2015-03-0{i % 7 + 1}" for i in range(500)]

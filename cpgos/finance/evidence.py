@@ -44,9 +44,10 @@ from typing import Callable
 import psycopg
 from psycopg.types.json import Jsonb
 
-EVIDENCE_VERSION = "evidence-2.0.0"
+EVIDENCE_VERSION = "evidence-2.1.0"   # 2.1: a claim's own invoice reference can be damaged too (docs/decisions.md 125)
 V1 = "evidence-1.0.0"
-OVERLAY_TABLES = ("pos_week", "receipt_missing", "delivery_missing", "promo_missing", "promo_end", "claim_store_missing")
+OVERLAY_TABLES = ("pos_week", "receipt_missing", "delivery_missing", "promo_missing", "promo_end", "claim_store_missing",
+                  "claim_ref_damage")
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,14 @@ class EvidenceConfig:
     p_promo_missing: float = 0.02          # promotion agreed, never entered in the calendar
     p_promo_end_shifted: float = 0.04      # promotion end date keyed a week off
     p_claim_store_missing: float = 0.03    # claim arrives without the store
+    # 2.1: a shortage or late-fee claim's own invoice reference, keyed wrong the way a person keys a
+    # reference wrong (decisions.md 125: chosen before any retrieval was scored against them, not fit
+    # to a result). Checked in order, each independent of the last, so the combined damage rate is a
+    # little above their sum, the same way pos_week_missing and pos_week_restated already are above.
+    p_ref_typo: float = 0.15                  # one digit becomes a different digit
+    p_ref_transposed_digits: float = 0.10     # two adjacent digits swap
+    p_ref_missing_prefix: float = 0.08        # the leading letters are dropped ("NP1048109" -> "1048109")
+    p_ref_blank: float = 0.05                 # the reference is blank
 
 
 def draw(seed: int, kind: str, key: str) -> float:
@@ -127,6 +136,46 @@ def _claims(conn, ver):
            FROM deduction d JOIN trading_partner tp USING (partner_id) LEFT JOIN store s ON s.store_id = d.store_id
            LEFT JOIN trading_partner sp ON sp.partner_id = s.partner_id
            WHERE d.dataset_version_id = %s""", (ver,)).fetchall()
+
+
+def _claim_refs(conn, ver):
+    """(deduction_id, true raw_invoice_ref, business key) for shortage and late-fee claims only: the
+    only ones a reference identifies anything for."""
+    return conn.execute(
+        """SELECT d.deduction_id, d.raw_invoice_ref, tp.name || '|' || d.claim_number
+           FROM deduction d JOIN deduction_code c USING (deduction_code_id)
+                JOIN trading_partner tp ON tp.partner_id = d.partner_id
+           WHERE d.dataset_version_id = %s AND c.code = 'IA' AND d.raw_invoice_ref IS NOT NULL""", (ver,)).fetchall()
+
+
+# ---------- reference damage: the ordinary ways a person keys a reference wrong ----------
+
+def _typo(val: float, ref: str) -> str:
+    """One digit becomes a different digit; `val` (in [0, 1)) picks which digit and what it becomes."""
+    digits = [i for i, ch in enumerate(ref) if ch.isdigit()]
+    if not digits:
+        return ref
+    i = digits[int(val * len(digits)) % len(digits)]
+    new = str((int(ref[i]) + 1 + int(val * 97) % 8) % 10)   # never the digit already there
+    return ref[:i] + new + ref[i + 1:]
+
+
+def _transposed_digits(val: float, ref: str) -> str:
+    """Two adjacent, differing digits swap; `val` picks which adjacent pair. Unchanged if none differ."""
+    digits = [i for i, ch in enumerate(ref) if ch.isdigit()]
+    pairs = [i for i in digits[:-1] if i + 1 in digits and ref[i] != ref[i + 1]]
+    if not pairs:
+        return ref
+    i = pairs[int(val * len(pairs)) % len(pairs)]
+    return ref[:i] + ref[i + 1] + ref[i] + ref[i + 2:]
+
+
+def _missing_prefix(ref: str) -> str:
+    """The leading letters are dropped, the way a hand-keyed reference drops a prefix: "NP1048109" -> "1048109"."""
+    i = 0
+    while i < len(ref) and not ref[i].isdigit():
+        i += 1
+    return ref[i:] if i < len(ref) else ref
 
 
 def world_fingerprint(conn, ver: int | None = None) -> str:
@@ -226,6 +275,30 @@ def degrade(conn: psycopg.Connection, cfg: EvidenceConfig = EvidenceConfig(), re
             conn.execute("INSERT INTO evidence.claim_store_missing VALUES (%s)", (did,))
             log.append(("claim_store_missing", key, {"store": code}))
         counts["claims"] = {"with_store": len(claims), "store_removed": len(storeless)}
+
+        refs = _claim_refs(conn, ver)
+        ref_counts = {"typo": 0, "transposed_digits": 0, "missing_prefix": 0, "blank_ref": 0}
+        for did, ref, key in refs:
+            if draw(s, "ref_typo", key) < cfg.p_ref_typo:
+                new = _typo(draw(s, "ref_typo_pick", key), ref)
+                conn.execute("INSERT INTO evidence.claim_ref_damage VALUES (%s, %s, 'typo')", (did, new))
+                log.append(("ref_typo", key, {"true_ref": ref, "damaged_ref": new}))
+                ref_counts["typo"] += 1
+            elif draw(s, "ref_transposed_digits", key) < cfg.p_ref_transposed_digits:
+                new = _transposed_digits(draw(s, "ref_transposed_digits_pick", key), ref)
+                conn.execute("INSERT INTO evidence.claim_ref_damage VALUES (%s, %s, 'transposed_digits')", (did, new))
+                log.append(("ref_transposed_digits", key, {"true_ref": ref, "damaged_ref": new}))
+                ref_counts["transposed_digits"] += 1
+            elif draw(s, "ref_missing_prefix", key) < cfg.p_ref_missing_prefix:
+                new = _missing_prefix(ref)
+                conn.execute("INSERT INTO evidence.claim_ref_damage VALUES (%s, %s, 'missing_prefix')", (did, new))
+                log.append(("ref_missing_prefix", key, {"true_ref": ref, "damaged_ref": new}))
+                ref_counts["missing_prefix"] += 1
+            elif draw(s, "ref_blank", key) < cfg.p_ref_blank:
+                conn.execute("INSERT INTO evidence.claim_ref_damage VALUES (%s, NULL, 'blank_ref')", (did,))
+                log.append(("ref_blank", key, {"true_ref": ref}))
+                ref_counts["blank_ref"] += 1
+        counts["claim_refs"] = {"total": len(refs), **ref_counts}
 
         with conn.cursor().copy("COPY eval.gt_evidence (dataset_version_id, kind, ref, detail, version) FROM STDIN") as cp:
             for kind, ref, detail in log:

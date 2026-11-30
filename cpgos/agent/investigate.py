@@ -25,6 +25,13 @@ from cpgos.finance.deductions import _iso_weeks, _verdict
 
 AGENT_VERSION = "investigator-1.1.0"   # 1.1: a missing store is found by the units claimed, not only by the promotion
 
+# A search resolves an invoice reference only above this confidence, chosen before any run against the
+# held-out reference damage (docs/decisions.md 125): the top hit scores at least this, by at least this
+# much over the second-best hit (or there is only one candidate at all). Below it, request the invoice
+# exactly as today -- a wrong guess here would misstate the claim's own evidence, not merely rank it low.
+RESOLVE_MIN_SCORE = 0.6
+RESOLVE_MIN_MARGIN = 0.2
+
 REQUESTS = {   # what a supplier asks the retailer for, by engine rule
     "scan_back_pos_incomplete": "POS detail for the missing weeks",
     "shortage_no_receipt": "receiving record (signed delivery receipt with counts)",
@@ -63,6 +70,10 @@ def _one(t: Tools, did: int, retriever: Retriever | None = None) -> Finding:
     if verdict == "needs_evidence":
         if rule == "scan_back_missing_fields" and c["sku_id"] and c["period_start"] and c["period_end"]:
             return _infer_store(t, c, f, retriever)
+        if rule in ("shortage_invoice_not_found", "late_fee_invoice_not_found") and retriever is not None:
+            resolved = _resolve_invoice(t, c, f, retriever, rule)
+            if resolved is not None:
+                return resolved
         f.action, f.request = "request", REQUESTS.get(rule, "the retailer's backup for this claim")
         f.reason = f"the engine could not decide ({rule.replace('_', ' ')}); this document closes the gap"
         if rule == "scan_back_pos_incomplete":
@@ -109,12 +120,16 @@ def _one(t: Tools, did: int, retriever: Retriever | None = None) -> Finding:
     return f
 
 
-def _infer_store(t: Tools, c: dict, f: Finding, retriever: Retriever | None = None) -> Finding:
-    """A scan-back with no store: if exactly one store ran a promotion for this item in that period, check it.
+def candidate_stores(t: Tools, c: dict, retriever: Retriever | None = None) -> tuple[list[int], list[dict], str, tuple[int, int] | None]:
+    """Which store(s) could be the one on a scan-back claim with no store, and the promotions at them.
+    The 4th item is (candidates before refinement, after) when the claimed-units refinement ran, else
+    None.
 
-    retriever: when given, the candidate stores come from searching the evidence corpus for this claim
-    (cpgos/agent/retrieval.py) instead of the exact SQL join below; the arithmetic that follows, once a
-    store is chosen, is unchanged either way (docs/decisions.md 123)."""
+    retriever: when given, the candidates come from searching the evidence corpus for this claim
+    (cpgos/agent/retrieval.py) instead of the exact SQL join below. Either way, of more than one
+    candidate, keep only those whose POS (as provided) shows exactly the claimed units — the same
+    refinement either source needs, so it lives here once rather than twice (docs/decisions.md 123,
+    125: also the baseline evidence_score.py compares retrieval against)."""
     promos = t.promotions(c["partner_id"], c["sku_id"], c["period_start"], c["period_end"])
     if retriever is None:
         stores = sorted({p["store_id"] for p in promos})
@@ -124,6 +139,7 @@ def _infer_store(t: Tools, c: dict, f: Finding, retriever: Retriever | None = No
                          if h.card.meta.get("sku_id") == c["sku_id"]
                          and h.card.meta["start"] <= c["period_end"] and h.card.meta["end"] >= c["period_start"]})
     how = "the only store with a promotion for this item then"
+    refinement = None
     if len(stores) > 1 and c["claimed_units"]:
         # A scan-back claims the units a store sold. Of the stores that ran the promotion, keep those whose
         # POS (as provided) shows exactly the claimed units over the promoted weeks of the period.
@@ -135,19 +151,27 @@ def _infer_store(t: Tools, c: dict, f: Finding, retriever: Retriever | None = No
                               min(p["end_date"], c["period_end"]) for p in promos if p["store_id"] == st))
             if sold == int(c["claimed_units"]):
                 match.append(st)
-        f.facts.append({"fact": "stores that ran the promotion", "value": len(stores)})
-        f.facts.append({"fact": "of those, stores whose POS shows exactly the claimed units",
-                        "value": f"{len(match)} ({c['claimed_units']} units)"})
+        refinement = (len(stores), len(match))
         if len(match) == 1:
             how = f"the only one of {len(stores)} promoting stores whose POS shows the claimed units"
             stores = match
-            promos = [p for p in promos if p["store_id"] == match[0]]
+    if len(stores) == 1:
+        promos = [p for p in promos if p["store_id"] == stores[0]]
+    return stores, promos, how, refinement
+
+
+def _infer_store(t: Tools, c: dict, f: Finding, retriever: Retriever | None = None) -> Finding:
+    """A scan-back with no store: if exactly one store ran a promotion for this item in that period, check it."""
+    stores, promos, how, refinement = candidate_stores(t, c, retriever)
+    if refinement:
+        f.facts.append({"fact": "stores that ran the promotion", "value": refinement[0]})
+        f.facts.append({"fact": "of those, stores whose POS shows exactly the claimed units",
+                        "value": f"{refinement[1]} ({c['claimed_units']} units)"})
     if len(stores) != 1:
         f.action, f.request = "request", "the store this claim is for"
         f.reason = f"the claim has no store and {len(stores)} stores could be the one"
         return f
     store = stores[0]
-    promos = [p for p in promos if p["store_id"] == store]
     weeks = t.pos_weeks(store, c["sku_id"], c["period_start"], c["period_end"])
     earned, parts = Decimal(0), []
     for p in promos:
@@ -192,6 +216,57 @@ def _price_drop_evidence(t: Tools, c: dict, retriever: Retriever | None) -> list
             return [{"week": w} for w in h.card.meta.get("drop_weeks", [])
                     if c["period_start"] <= date.fromisoformat(w) <= c["period_end"]]
     return []
+
+
+def _resolve_invoice(t: Tools, c: dict, f: Finding, retriever: Retriever, rule: str) -> Finding | None:
+    """A shortage or late-fee claim whose own reference matched no invoice exactly: search for it, and
+    only act on a confident result (docs/decisions.md 125, RESOLVE_MIN_SCORE/RESOLVE_MIN_MARGIN). Finds
+    the invoice, never assumes the arithmetic: once it has one, it computes support the same way the
+    engine would have, from the receipt or the shipment, not from the search score. Returns None (the
+    caller falls back to requesting the invoice, as today) when no hit clears the bar."""
+    hits = retriever.search(claim_query(c), top_k=5, kinds={"invoice"}, query_ref=c.get("raw_invoice_ref"))
+    if not hits or hits[0].score < RESOLVE_MIN_SCORE:
+        return None
+    if len(hits) > 1 and hits[0].score - hits[1].score < RESOLVE_MIN_MARGIN:
+        return None
+    invoice_id = hits[0].card.meta["invoice_id"]
+    found_by = {"fact": "invoice found by search (its own reference did not match one exactly)",
+               "value": f"{hits[0].card.meta['ref']}, confidence {round(hits[0].score, 2)}"}
+
+    if rule == "shortage_invoice_not_found":
+        line = t.invoice_line(invoice_id, c["sku_id"])
+        if line is None or line["units_received"] is None:
+            f.action, f.request = "request", "receiving record (signed delivery receipt with counts)"
+            f.reason = "found a likely invoice by search, but its receipt is not on file"
+            f.facts.append(found_by)
+            return f
+        short = max(int(line["quantity"]) - int(line["units_received"]), 0)
+        support = Decimal(line["unit_price"]) * short
+        inputs = {"deduction_id": c["deduction_id"], "invoice_id": invoice_id, "retrieval_score": hits[0].score,
+                 "shipped": int(line["quantity"]), "received": int(line["units_received"]), "amount": str(c["amount"])}
+        kind = "shortage_support_retrieved_invoice"
+    else:
+        ship = t.shipment(invoice_id)
+        if ship is None or ship["delivered_date"] is None:
+            f.action, f.request = "request", "proof of delivery with date"
+            f.reason = "found a likely invoice by search, but its delivery date is not on file"
+            f.facts.append(found_by)
+            return f
+        fee = t.trade_term(c["partner_id"], "late_shipment_fee") or Decimal(0)
+        support = fee if ship["delivered_date"] > ship["scheduled_date"] else Decimal(0)
+        inputs = {"deduction_id": c["deduction_id"], "invoice_id": invoice_id, "retrieval_score": hits[0].score,
+                 "scheduled": str(ship["scheduled_date"]), "delivered": str(ship["delivered_date"])}
+        kind = "late_fee_support_retrieved_invoice"
+
+    verdict, recoverable = _verdict(Decimal(c["amount"]), support)
+    f.calculation_ids.append(t.record(kind, inputs, recoverable))
+    f.recoverable = recoverable
+    f.facts += [found_by, {"fact": "supported once the invoice is found", "value": str(support)}]
+    if verdict == "valid":
+        f.action, f.reason = "accept", "supported in full once the invoice is found"
+    else:
+        f.action, f.reason = "dispute", "not supported even once the invoice is found"
+    return f
 
 
 def investigate(conn: psycopg.Connection, deduction_ids: list[int] | None = None,
