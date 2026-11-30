@@ -68,6 +68,24 @@ class Tools:
                                              ORDER BY obs_date""",
                           (store, sku, p0 - timedelta(days=7 * (PRIOR_WEEKS + 1)), p1))
 
+    def invoice_lookup(self, partner: int, ref: str | None) -> dict | None:
+        """The invoice an exact reference match finds, if any -- the same lookup the engine does."""
+        r = self._rows("invoice_lookup", """SELECT invoice_id, invoice_number, store_id, invoice_date FROM invoice
+                                            WHERE partner_id = %s AND upper(invoice_number) = upper(%s)""",
+                       (partner, ref or ""))
+        return r[0] if r else None
+
+    def accepted_against_invoice(self, invoice_id: int, before_claim: str) -> Decimal:
+        """Dollars already taken by earlier claims naming the same invoice."""
+        rows = self._rows("accepted_against_invoice", """
+            WITH latest AS (SELECT DISTINCT ON (deduction_id) deduction_id, recoverable_amount
+                            FROM deduction_assessment ORDER BY deduction_id, assessment_id DESC)
+            SELECT coalesce(sum(d.amount - l.recoverable_amount), 0) AS taken
+            FROM latest l JOIN observed.deduction d USING (deduction_id)
+            JOIN invoice i ON i.partner_id = d.partner_id AND upper(i.invoice_number) = upper(d.raw_invoice_ref)
+            WHERE i.invoice_id = %s AND d.claim_number < %s""", (invoice_id, before_claim))
+        return Decimal(rows[0]["taken"])
+
     def invoice_line(self, invoice_id: int, sku: int) -> dict | None:
         """One invoice line and what the receipt (as provided) shows for it."""
         r = self._rows("invoice_line", """SELECT il.invoice_line_id, il.quantity, il.unit_price, r.units_received
