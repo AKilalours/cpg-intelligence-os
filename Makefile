@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds evidence-design evidence-score evidence-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-build
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-build
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -82,6 +82,15 @@ evidence-score: $(PY)  ## Evidence retrieval (123) scored once on Texas and Wisc
 
 evidence-report: $(PY)  ## Print the latest stored evidence-retrieval report again (no scoring)
 	$(PY) scripts/finance.py evidence-report
+
+evidence-damage-design: $(PY)  ## Evidence retrieval on damaged claims (125), California only: exact join vs BM25 vs fuzzy vs hybrid (rerunnable)
+	$(PY) scripts/finance.py evidence-damage-design
+
+evidence-damage-score: $(PY)  ## Evidence retrieval on damaged claims (125) scored once on Texas and Wisconsin per method version
+	$(PY) scripts/finance.py evidence-damage-score
+
+evidence-damage-report: $(PY)  ## Print the latest stored evidence-damage report again (no scoring)
+	$(PY) scripts/finance.py evidence-damage-report
 
 letters-local: $(PY)  ## Local model ($0) drafts dispute and request letters; only drafts whose every number traces are used (LIMIT=n)
 	LIMIT=$(LIMIT) $(PY) scripts/finance.py letters-local

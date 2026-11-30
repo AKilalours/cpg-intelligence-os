@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from cpgos.agent import investigate as inv
 from cpgos.agent.evidence_gold import gold_records
-from cpgos.agent.retrieval import BM25, Retriever, _minmax, build_corpus, claim_query
+from cpgos.agent.retrieval import BM25, Retriever, char_ngrams, claim_query, ngram_similarity, _minmax, build_corpus
 from cpgos.agent.score import score
 from cpgos.agent.tools import Tools
 from cpgos.finance import deductions, evidence
@@ -176,3 +176,116 @@ def test_scoring_a_retrieval_informed_agent_runs_through_the_same_scorer(conn):
     s = score(conn, inv.investigate(conn, retriever=r))
     assert s["all"]["claims"] > 0 and isinstance(s["all"]["false_disputes"]["k"], int)
     assert isinstance(s["all"]["true_recoverable_total"], str)  # Decimal already rendered to a JSON-safe string
+
+
+# ---------- character n-gram fuzzy matching (docs/decisions.md 125) ----------
+
+def test_ngram_similarity_degrades_gracefully_for_a_single_digit_edit():
+    exact = ngram_similarity("NP1048151", "NP1048151")
+    typo = ngram_similarity("NP1048121", "NP1048151")           # one digit different
+    unrelated = ngram_similarity("NP1048121", "ZZ9999999")
+    assert exact == 1.0
+    assert 0 < typo < exact
+    assert typo > unrelated
+
+
+def test_char_ngrams_ignore_case_and_punctuation():
+    assert char_ngrams("NP-1048109") == char_ngrams("np1048109")
+
+
+def test_ngram_similarity_is_zero_for_an_empty_string():
+    assert ngram_similarity("", "NP1048109") == 0.0
+    assert ngram_similarity("NP1048109", "") == 0.0
+
+
+def test_fuzzy_ref_falls_back_to_plain_bm25_without_a_query_ref(conn):
+    """A promotion search never has a reference to fuzz against; fuzzy_ref must not change its ranking."""
+    _world(conn, damage={}, p_promo_overclaim=0.5)
+    partner = conn.execute("SELECT partner_id FROM trading_partner WHERE partner_type = 'distributor'").fetchone()[0]
+    cards = build_corpus(conn, partner)
+    plain = Retriever(cards, use_embeddings=False)
+    fuzzy = Retriever(cards, use_embeddings=False, fuzzy_ref=True, beta=0.5)
+    q = "WP, WALMART PROMO SCANBACK, store 1, SKU 2"
+    assert [h.card.key for h in plain.search(q, top_k=5, kinds={"promotion"})] == \
+        [h.card.key for h in fuzzy.search(q, top_k=5, kinds={"promotion"}, query_ref=None)]
+
+
+def test_fuzzy_ref_finds_more_typos_than_plain_bm25(conn):
+    """Not every typo is recovered (decisions.md 125 measured 58-64%, not 100%): this checks the
+    aggregate claim, that fuzzy strictly improves on plain BM25, rather than picking one claim that
+    happens to be among the ones it resolves."""
+    _world(conn, damage={"p_ref_typo": 1.0})
+    partner = conn.execute("SELECT partner_id FROM trading_partner WHERE partner_type = 'distributor'").fetchone()[0]
+    with conn.transaction():
+        conn.execute("SET LOCAL ROLE cpgos_agent")
+        ids = [r[0] for r in conn.execute(
+            """SELECT deduction_id FROM observed.deduction d JOIN deduction_code c USING (deduction_code_id)
+               WHERE c.code = 'IA'""")]
+        t = Tools(conn)
+        claims = [t.claim(did) for did in ids]
+    true_refs = dict(conn.execute("SELECT deduction_id, raw_invoice_ref FROM deduction WHERE deduction_id = ANY(%s)", (ids,)))
+    assert any(c["raw_invoice_ref"] != true_refs[c["deduction_id"]] for c in claims), "scenario did not occur"
+    cards = build_corpus(conn, partner)
+    plain = Retriever(cards, use_embeddings=False)
+    fuzzy = Retriever(cards, use_embeddings=False, fuzzy_ref=True, beta=0.5)
+    plain_found = sum(true_refs[c["deduction_id"]] in {h.card.meta["ref"] for h in plain.search(claim_query(c), top_k=5, kinds={"invoice"})}
+                      for c in claims)
+    fuzzy_found = sum(true_refs[c["deduction_id"]] in
+                      {h.card.meta["ref"] for h in fuzzy.search(claim_query(c), top_k=5, kinds={"invoice"}, query_ref=c["raw_invoice_ref"])}
+                      for c in claims)
+    assert fuzzy_found > plain_found
+
+
+# ---------- resolving an invoice by search (docs/decisions.md 125) ----------
+
+def test_a_damaged_reference_is_resolved_by_search_above_the_confidence_bar(conn):
+    _world(conn, damage={"p_ref_typo": 1.0})
+    partner = conn.execute("SELECT partner_id FROM trading_partner WHERE partner_type = 'distributor'").fetchone()[0]
+    r = Retriever(build_corpus(conn, partner), use_embeddings=False, fuzzy_ref=True, beta=0.5)
+    today = inv.investigate(conn)
+    retrieved = inv.investigate(conn, retriever=r)
+    not_found = [f for f in today if f.engine_rule in ("shortage_invoice_not_found", "late_fee_invoice_not_found")]
+    assert not_found, "scenario did not occur"
+    resolved = [f for f in retrieved if f.deduction_id in {f2.deduction_id for f2 in not_found} and f.action != "request"]
+    assert resolved, "fuzzy matching should resolve at least one damaged reference in this fixture"
+    for f in resolved:
+        assert any("found by search" in x["fact"] for x in f.facts)
+
+
+def test_a_low_confidence_match_still_requests_the_invoice(conn):
+    """Two near-identical candidates (same store, same SKU, same week, same amount) must not clear the
+    margin bar: resolving on an ambiguous match would misstate the claim's own evidence, not just rank
+    it low (docs/decisions.md 125, RESOLVE_MIN_MARGIN)."""
+    from cpgos.agent.retrieval import Card
+    did = 999999
+    c = {"deduction_id": did, "partner_id": 1, "sku_id": 1, "store_id": 1, "code": "IA", "raw_reason": "SHORTAGE",
+        "raw_invoice_ref": "NP0000001", "amount": "10.00", "claimed_units": "1", "period_start": None, "period_end": None}
+    twins = [Card("invoice", ("invoice", 1), "Invoice NP0000011: store 1.", {"invoice_id": 1, "ref": "NP0000011"}),
+            Card("invoice", ("invoice", 2), "Invoice NP0000021: store 1.", {"invoice_id": 2, "ref": "NP0000021"})]
+    r = Retriever(twins, use_embeddings=False, fuzzy_ref=True, beta=0.5)
+    f = inv.Finding(did, "R-9999999", "needs_evidence", "shortage_invoice_not_found", "accept", "")
+    out = inv._resolve_invoice(None, c, f, r, "shortage_invoice_not_found")
+    assert out is None
+
+
+# ---------- candidate_stores is shared, not duplicated (docs/decisions.md 125) ----------
+
+def test_candidate_stores_without_a_retriever_matches_infer_store(conn):
+    """_infer_store calls candidate_stores for its candidates; this pins that the refactor still agrees
+    with itself: however many candidates it finds is exactly what decides request vs. accept/dispute."""
+    _world(conn, damage={"p_claim_store_missing": 1.0}, p_promo_overclaim=0.5)
+    with conn.transaction():
+        conn.execute("SET LOCAL ROLE cpgos_agent")
+        ids = [r[0] for r in conn.execute("""SELECT d.deduction_id FROM observed.deduction d JOIN deduction_code c
+                                             USING (deduction_code_id) WHERE c.code = 'WP' AND d.store_id IS NULL""")]
+        assert ids, "scenario did not occur"
+        t = Tools(conn)
+        candidates = {did: inv.candidate_stores(t, t.claim(did), retriever=None) for did in ids}
+    findings = {f.deduction_id: f for f in inv.investigate(conn, ids)}
+    for did, (stores, promos, how, refinement) in candidates.items():
+        f = findings[did]
+        if len(stores) != 1:
+            assert f.action == "request" and f.request == "the store this claim is for"
+        else:
+            assert f.action != "request" or f.request != "the store this claim is for"
+            assert any(x["fact"] == "store inferred" and f"store {stores[0]}" in x["value"] for x in f.facts)

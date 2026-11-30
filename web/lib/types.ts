@@ -338,7 +338,10 @@ export interface StpReplay { lane: string; fault_from: string; days: string[]; g
   opened: string | null; closed: string | null; to_a_person: number; lines: number; caught: number }
 
 export interface EvidenceHit { kind: string; text: string; score: number; matched_terms: string[] }
-export interface EvidencePanel { case_id: number; query: string; kinds: string[] | null; results: EvidenceHit[] }
+export interface EvidencePanel {
+  case_id: number; query: string; kinds: string[] | null; results: EvidenceHit[];
+  reference?: { on_claim: string; closest_on_file: string; confidence: number; exact_match: boolean };
+}
 
 export interface LostSummary {
   detector: string; flagged_weeks: number; lost: number; sold_total: number | null; stores: string[]; weeks: string[];

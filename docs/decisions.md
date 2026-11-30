@@ -1355,3 +1355,75 @@ would give this a real sample size.
 
 Open: the "Evidence found" panel (web/app/investigation/[id]) shows the same ranked, kind-scoped search a
 reviewer can read today; it is not yet a channel for growing the sample above.
+
+## 125. Making the retrieval test mean something: a damaged reference, not just a missing store
+
+Two problems with 123/124, before touching either: first, `cpgos/agent/evidence_score.py` chose which record
+kinds to search from the *gold* category (`gold[d]["category"]`), not from the claim's own code. It happened to
+agree with `_kind(code, reason)` on every claim, so nothing was actually leaking, but a reviewer should be able
+to see that from the line itself, not have to check that it's redundant. Fixed: the kind now comes from
+`_kind(claims[d]["code"], claims[d]["raw_reason"])`, the same function the engine itself uses.
+
+Second, and the real gap: decision 124 found `deduction.raw_invoice_ref` is never damaged in this generator, so
+BM25's near-100% invoice hit rate was partly because the task was easy — an exact string join already solves it.
+Store damage stays exactly as it is (`p_claim_store_missing`, unchanged, still a sample of 1-2 claims, per 124);
+character n-gram fuzzy matching has nothing to offer a categorical field that is simply *absent*, only a text
+field that is *wrong*. So a reference-damage overlay was added where there was none: `cpgos/finance/evidence.py`
+2.1.0 (migration 0024) gives a shortage or late-fee claim's own `raw_invoice_ref` a 15% chance of one digit
+becoming a different digit, a 10% chance (independent of the first) of two adjacent digits swapping, an 8% chance
+of the leading letters being dropped ("NP1048109" → "1048109"), and a 5% chance of being blank — chosen before any
+of this was run, not fit to a result, the same architecture as the rest of the overlay (a photocopy; the original
+`deduction.raw_invoice_ref` is never touched). Re-running it on this database (`finance_evidence`.`evidence-2.1.0`)
+damaged 41 of 135 shortage/late-fee claims (19 typo, 11 transposed, 6 missing-prefix, 5 blank) and is now also what
+`make reconcile` and the live app see — a disclosed, forward-looking change: decisions 1-122's own numbers are
+frozen reports already written, but a future `make evaluate` on this database would reflect it.
+
+**The damaged-claims test.** Every scan-back with no store (the existing overlay) and every shortage/late-fee
+claim with a damaged reference (the new one), compared by top-5 hit rate and recall@5 against the true invoice
+or promotion: today's exact join (a single candidate, never five), BM25 alone, BM25 blended 0.5/0.5 with
+character-trigram Jaccard similarity on the reference specifically (`cpgos/agent/retrieval.py::ngram_similarity`,
+no dependency), and the 0.5/0.5 embedding hybrid from 123. Second measurement: `investigate()`'s two existing
+exact-join branches are joined by a third — `shortage_invoice_not_found`/`late_fee_invoice_not_found` now try a
+search first — gated by a rule chosen before any of this was scored: resolved only if the top hit scores at least
+0.6 and beats the second-best hit by at least 0.2 (or there is only one candidate); below that, request the
+invoice exactly as today. A wrong guess here would misstate the claim's own evidence, not just rank it low, so
+the bar is on confidence, not on being the best of a bad set. Winner ships by the design-region reference hit
+rate (the metric the new work is actually about); ties go to the simplest in the order exact join, BM25, BM25 +
+fuzzy, hybrid.
+
+**Scored once on California (design) then Texas and Wisconsin (report, `make evidence-damage-score`, report 49):**
+
+| Method | CA reference hit@5 | TX+WI reference hit@5 | TX+WI store hit@5 |
+|---|---|---|---|
+| Exact join (today) | 0/22 | 0/19 | 0/0 (none in this region, as in 124) |
+| BM25 | 0/22 | 0/19 | 0/0 |
+| BM25 + fuzzy | **14/22 (63.6%)** | **11/19 (57.9%)** | 0/0 |
+| Hybrid (embeddings) | 1/22 (4.5%) | 0/19 | 0/0 |
+
+BM25 + fuzzy wins outright, not on the tie-break, and ships. Store-side hit rate was 1/1 for every method except
+the embedding hybrid (0/1) on the single California claim, same tiny sample 124 already flagged. The embedding
+hybrid barely clears BM25-alone on reference damage either: a general-purpose embedding does not represent "one
+digit swapped" as similar text the way a character n-gram does.
+
+**The second measurement found a sharper result than hoped, honestly reported both ways.** On the 19 Texas and
+Wisconsin claims with a damaged reference, today's agent (exact join) already carries 2 false disputes that have
+nothing to do with retrieval: a corrupted digit occasionally lands on another real invoice number by coincidence
+(dense sequential numbers, ~1,040 of them), the engine's exact match "succeeds" against the *wrong* invoice, and
+the agent confidently disputes a valid claim using that wrong invoice's receipt or shipment data
+(`shortage_not_on_receipt`, `late_fee_on_time_delivery` — rules that only fire once an invoice has already been
+found, so the new resolve-by-search branch never even runs for them). The embedding hybrid changes nothing from
+today (identical: 2 false disputes, 17 requests, 0 accepts) because it is never confident enough to act. Plain
+BM25 (no fuzzy) is a little *worse* than today: 3 false disputes, one more, from a confident-but-wrong plain-token
+match that the confidence bar let through. BM25 + fuzzy is the only method that improves anything: it correctly
+accepts one valid claim today's agent would only have requested (0 false approvals on that accept), correctly
+disputes one genuinely invalid claim, carries the same 2 engine-level collision disputes as today (not zero, not
+worse), and needs 15 requests instead of 17. Said plainly: the collision false-disputes are a blind spot in
+`cpgos/finance/deductions.py`'s exact match itself, not something any of these four methods fix, because none of
+them re-examine a match the engine already thinks succeeded. Fixing that is a different, deeper change than this
+PR, and is left open rather than folded quietly into "retrieval wins."
+
+**Shipped:** BM25 + fuzzy (0.5/0.5) as the method `_resolve_invoice` uses when a retriever is given. Plain BM25
+is not shipped as a fallback for this specific branch — it measured worse than doing nothing.
+
+Open: the 2 engine-level collision false-disputes; whether `deductions.py` should flag a found invoice whose
+receipt/shipment looks inconsistent with the claim as uncertain rather than final, independent of the agent.

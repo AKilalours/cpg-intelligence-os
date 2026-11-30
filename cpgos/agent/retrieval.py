@@ -141,7 +141,7 @@ def build_corpus(conn: psycopg.Connection, partner_id: int) -> list[Card]:
             cards.append(Card("invoice", ("invoice", r["invoice_id"]),
                               f"Invoice {r['invoice_number']}: store {r['store']}, {r['invoice_date']}, "
                               f"total ${r['total_amount']}, {delivery}. {short_text}.",
-                              {"invoice_id": r["invoice_id"]}))
+                              {"invoice_id": r["invoice_id"], "ref": r["invoice_number"]}))
 
         for r in rows("SELECT term_key, value, source FROM trade_term WHERE partner_id = %s", (partner_id,)):
             cards.append(Card("term", ("term", r["term_key"]),
@@ -224,12 +224,31 @@ def _minmax(xs: list[float]) -> list[float]:
     return [0.0 for _ in xs] if hi <= lo else [(x - lo) / (hi - lo) for x in xs]
 
 
+def char_ngrams(s: str, n: int = 3) -> set[str]:
+    """Character n-grams of the alphanumeric content only, so "NP-1048151" and "np1048151" share grams
+    with "NP1048151" the same way they would after a typo, a transposed digit, or a dropped prefix."""
+    s = re.sub(r"[^a-z0-9]", "", s.lower())
+    if len(s) < n:
+        return {s} if s else set()
+    return {s[i:i + n] for i in range(len(s) - n + 1)}
+
+
+def ngram_similarity(a: str, b: str, n: int = 3) -> float:
+    """Jaccard similarity of two strings' character n-grams: no dependency, degrades gracefully for a
+    one- or two-character edit (docs/decisions.md 125) the way an exact string match cannot."""
+    A, B = char_ngrams(a, n), char_ngrams(b, n)
+    if not A or not B:
+        return 0.0
+    return len(A & B) / len(A | B)
+
+
 @dataclass
 class Hit:
     card: Card
     score: float
     bm25: float
     cosine: float | None
+    fuzzy: float | None
     matched_terms: list[str]
 
 
@@ -237,21 +256,27 @@ class Retriever:
     """A search index over one partner's corpus. Build once, reuse for every claim's query."""
 
     def __init__(self, cards: list[Card], use_embeddings: bool = True, alpha: float = 0.5,
-                mode: str | None = None):
+                mode: str | None = None, fuzzy_ref: bool = False, beta: float = 0.5):
         self.cards = cards
-        self.alpha = alpha
+        self.alpha, self.beta = alpha, beta
+        self.fuzzy_ref = fuzzy_ref
         self.bm25 = BM25([_tokenize(c.text) for c in cards])
         self.vectors: list[list[float]] | None = None
         if use_embeddings and cards:
             self.vectors = embeddings.embed_many([c.text for c in cards], mode=mode)
 
-    def search(self, query: str, top_k: int = 5, kinds: set[str] | None = None) -> list[Hit]:
+    def search(self, query: str, top_k: int = 5, kinds: set[str] | None = None, query_ref: str | None = None) -> list[Hit]:
         """kinds: restrict the candidates to these card kinds, e.g. {"promotion"}. Mirrors what a real
         investigator already knows without searching for it: a scan-back is never decided by an invoice,
         the way cpgos/agent/tools.py never looks a scan-back up in the invoice table either. Without it,
         every "claim" card (built from the same fields the query is) outscores everything else on pure
         text overlap, including the current claim's own card — found while designing the metric in
-        docs/decisions.md (123)."""
+        docs/decisions.md (123).
+
+        query_ref: the claim's own reference text, matched against each card's "ref" (only invoice
+        cards have one) by character n-gram similarity when this retriever was built with fuzzy_ref=True
+        — a typo or a transposed digit shares most of its trigrams with the true reference; an exact
+        token match (BM25) shares none of them (docs/decisions.md 125)."""
         candidates = list(range(len(self.cards))) if kinds is None else [i for i, c in enumerate(self.cards) if c.kind in kinds]
         if not candidates:
             return []
@@ -259,14 +284,21 @@ class Retriever:
         bm25_all = self.bm25.scores(q_terms)
         bm25_raw = [bm25_all[i] for i in candidates]
         bm25_norm = _minmax(bm25_raw)
-        if self.vectors is not None:
+        if self.fuzzy_ref and query_ref:
+            fuzzy_raw = [ngram_similarity(query_ref, self.cards[i].meta.get("ref", "")) for i in candidates]
+            fuzzy_norm = _minmax(fuzzy_raw)
+            cos_raw = [None] * len(candidates)
+            hybrid = [self.beta * b + (1 - self.beta) * f for b, f in zip(bm25_norm, fuzzy_norm)]
+        elif self.vectors is not None:
             q_vec = embeddings.embed_many([query])[0]
             cos_raw = [_cosine(q_vec, self.vectors[i]) for i in candidates]
+            fuzzy_raw = [None] * len(candidates)
             cos_norm = _minmax(cos_raw)
             hybrid = [self.alpha * b + (1 - self.alpha) * c for b, c in zip(bm25_norm, cos_norm)]
         else:
             cos_raw = [None] * len(candidates)
+            fuzzy_raw = [None] * len(candidates)
             hybrid = bm25_norm
         order = sorted(range(len(candidates)), key=lambda j: -hybrid[j])[:top_k]
-        return [Hit(self.cards[candidates[j]], hybrid[j], bm25_raw[j], cos_raw[j],
+        return [Hit(self.cards[candidates[j]], hybrid[j], bm25_raw[j], cos_raw[j], fuzzy_raw[j],
                     self.bm25.matched_terms(q_terms, candidates[j])) for j in order]

@@ -233,6 +233,77 @@ def cmd_evidence_score(conn) -> int:
     return 0
 
 
+DAMAGE_SIMPLICITY = ["exact_join", "bm25", "bm25_fuzzy", "hybrid"]   # ties go to the earlier (simpler) one
+
+
+def cmd_evidence_damage_design(conn) -> int:
+    """Evidence retrieval on damaged claims (decisions.md 125), California only: top-5 hit rate for
+    today's exact join, BM25, BM25 + character n-gram fuzzy matching, and the embedding hybrid, split
+    by what is damaged (a claim's own reference, or its store). Rerunnable."""
+    from cpgos.agent.evidence_damage_score import CONFIGS, damaged_claim_ids, score_retrieval
+    from cpgos.agent.evidence_score import build_retriever
+    partner = _distributor(conn)
+    damaged = damaged_claim_ids(conn)
+    retrievers = {"exact_join": None, **{name: build_retriever(conn, partner, **cfg) for name, cfg in CONFIGS.items()}}
+    out = {name: score_retrieval(conn, r, damaged)["design_region"] for name, r in retrievers.items()}
+    print(json.dumps({"damaged_claims": {k: sum(1 for v in damaged.values() if v == k) for k in ("store", "reference")},
+                      **out}, indent=1, default=str))
+    return 0
+
+
+def cmd_evidence_damage_score(conn) -> int:
+    """Evidence retrieval on damaged claims (decisions.md 125), scored once on Texas and Wisconsin per
+    retriever version: top-5 hit rate for every method, and the agent's false disputes and false
+    approvals with each, on the same damaged claims."""
+    from psycopg.types.json import Jsonb
+    from cpgos.agent.evidence_damage_score import CONFIGS, DAMAGE_SCORE_VERSION, compare_decisions, damaged_claim_ids, score_retrieval
+    from cpgos.agent.evidence_score import build_retriever
+    done = conn.execute("SELECT report_id FROM eval.report WHERE kind = 'evidence_damage' AND body->>'version' = %s",
+                        (DAMAGE_SCORE_VERSION,)).fetchone()
+    if done:
+        print(f"{DAMAGE_SCORE_VERSION} was already scored (report {done[0]}). A method change needs a new version; "
+              "scoring the same version twice would let it be tuned on the scoring region.")
+        return 1
+    partner = _distributor(conn)
+    damaged = damaged_claim_ids(conn)
+    retrievers = {"exact_join": None, **{name: build_retriever(conn, partner, **cfg) for name, cfg in CONFIGS.items()}}
+    retrieval_report = {name: score_retrieval(conn, r, damaged) for name, r in retrievers.items()}
+    design_hits = {name: (rep["design_region"]["reference_damaged"]["top5_hit_rate"]["rate"] or 0)
+                   for name, rep in retrieval_report.items()}
+    chosen = max(design_hits, key=lambda n: (design_hits[n], -DAMAGE_SIMPLICITY.index(n)))
+    decisions = {name: compare_decisions(conn, r, list(damaged)) for name, r in retrievers.items()}
+    body = {"version": DAMAGE_SCORE_VERSION, "chosen": chosen, "damaged_claims": len(damaged),
+           "design_region_reference_hit_rate": design_hits, "retrieval": retrieval_report, "decisions": decisions}
+    rid = conn.execute("INSERT INTO eval.report (kind, code_version, body) VALUES ('evidence_damage', %s, %s) "
+                       "RETURNING report_id", (code_version(), Jsonb(json.loads(json.dumps(body, default=str))))).fetchone()[0]
+    _print_evidence_damage(rid, body)
+    return 0
+
+
+def cmd_evidence_damage_report(conn) -> int:
+    """Print the latest stored evidence-retrieval-on-damaged-claims report again (no scoring)."""
+    row = conn.execute("SELECT report_id, body FROM eval.report WHERE kind = 'evidence_damage' "
+                       "ORDER BY report_id DESC LIMIT 1").fetchone()
+    if row is None:
+        print("No evidence-damage report yet: run make evidence-damage-score")
+        return 1
+    _print_evidence_damage(row[0], row[1])
+    return 0
+
+
+def _print_evidence_damage(rid, body) -> None:
+    print(f"report {rid}: {body['version']} chose {body['chosen']} on California (reference hit rate "
+          f"{body['design_region_reference_hit_rate']})")
+    r = body["retrieval"][body["chosen"]]["report_region"]
+    print(f"  {body['chosen']} on {'+'.join(r['regions'])}: reference-damaged {r['reference_damaged']}")
+    print(f"                        store-damaged {r['store_damaged']}")
+    for name, dec in body["decisions"].items():
+        r = dec["report_region"]
+        print(f"  decisions ({name}): false disputes {r['false_disputes']['k']}/{r['false_disputes']['n']}"
+              f"  false approvals {r['false_approvals']['k']}/{r['false_approvals']['n']}"
+              f"  requests {r['requests']['n']}")
+
+
 def cmd_evidence_report(conn) -> int:
     """Print the latest stored evidence-retrieval report again (no scoring)."""
     row = conn.execute("SELECT report_id, body FROM eval.report WHERE kind = 'evidence' ORDER BY report_id DESC LIMIT 1").fetchone()
@@ -280,7 +351,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["world", "reconcile", "evaluate", "evidence", "restore-evidence",
                                         "agent-design", "agent-score", "agent-report",
-                                        "evidence-design", "evidence-score", "evidence-report", "letters-local"])
+                                        "evidence-design", "evidence-score", "evidence-report",
+                                        "evidence-damage-design", "evidence-damage-score", "evidence-damage-report",
+                                        "letters-local"])
     args = ap.parse_args()
     with connect() as conn:
         conn.autocommit = True
@@ -290,6 +363,8 @@ def main() -> int:
                 "agent-design": cmd_agent_design, "agent-score": cmd_agent_score,
                 "agent-report": cmd_agent_report, "evidence-design": cmd_evidence_design,
                 "evidence-score": cmd_evidence_score, "evidence-report": cmd_evidence_report,
+                "evidence-damage-design": cmd_evidence_damage_design, "evidence-damage-score": cmd_evidence_damage_score,
+                "evidence-damage-report": cmd_evidence_damage_report,
                 "letters-local": cmd_letters_local}[args.command](conn)
 
 
