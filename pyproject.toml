@@ -16,8 +16,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "lightgbm>=4.6"]   # forecasting tests train a small LightGBM
-forecast = ["lightgbm>=4.5"]   # Phase 5 forecasting (on macOS LightGBM needs OpenMP: brew install libomp)
+dev = ["pytest>=8.0", "lightgbm>=4.6", "statsforecast>=1.7"]   # forecasting tests train a small LightGBM and fit AutoARIMA/ETS/Theta
+forecast = ["lightgbm>=4.5", "statsforecast>=1.7"]   # Phase 5 forecasting (on macOS LightGBM needs OpenMP: brew install libomp)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -15,17 +15,23 @@ import numpy as np
 
 warnings.filterwarnings("ignore", message="Mean of empty slice")
 
-from cpgos.forecast import gbm, metrics, models
+from cpgos.forecast import gbm, metrics, models, stats_models
 from cpgos.forecast.data import HORIZON, Weekly
 
 COMBO = ("ses", "tsb", "lgbm")   # a plain average of three different kinds of method
 
 
-def forecasts_at(w: Weekly, o: int, with_gbm: bool = True, log=print, cache_dir=None) -> dict[str, np.ndarray]:
+def forecasts_at(w: Weekly, o: int, with_gbm: bool = True, with_stats: bool = True, log=print,
+                 cache_dir=None) -> dict[str, np.ndarray]:
     hist = w.upto(o)
     out = {}
     for name, f in models.LOCAL.items():
         out[name] = f(hist.units, HORIZON)
+    if with_stats:
+        t = time.time()
+        out.update(stats_models.forecast_all(hist.units, HORIZON))
+        n_elig = int((~np.isnan(out["auto_arima"]).any(axis=1)).sum())
+        log(f"   ARIMA/ETS/Theta at origin {w.weeks[o]}: {time.time() - t:.0f}s, {n_elig} of {hist.units.shape[0]} series eligible")
     if with_gbm:
         t = time.time()
         cached = cache_dir / f"lgbm_{gbm.VERSION}_{w.weeks[o]}.npy" if cache_dir else None
