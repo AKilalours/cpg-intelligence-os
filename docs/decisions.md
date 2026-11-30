@@ -1530,12 +1530,18 @@ every rate says exactly how much that smaller sample should be trusted, the same
 tiny store-damage samples in 124-126. Ship (make the model loop the one that populates live cases) only if
 false disputes and false approvals are each no worse than today's; report the honest result either way.
 
-**Scored on 2 fresh worlds (`make model-seeds`, report 51), 349 claims the engine had not already found valid:**
+**Scored on 2 fresh worlds (`make model-seeds`, report 51), 349 claims the engine had not already found
+valid.** False disputes and false approvals are precision-style rates, the same convention `cpgos/agent/score.py`
+already uses throughout: k wrongly decided *of the claims that method itself chose to act on*, not a share of
+one common denominator -- today's playbook and the model loop disputed (and accepted) different numbers of
+claims, so the two n's below are not the same group and are not meant to be added or compared directly. 176 is
+how many of the 349 claims today's playbook disputed; 78 is how many the model loop disputed. The 95% interval
+on each is what should be compared, not the raw n:
 
-| | Today's playbook | Model loop |
+| | Today's playbook (n disputed = 176) | Model loop (n disputed = 78) |
 |---|---|---|
-| False disputes (valid claims disputed) | 0/176 = 0% [0%, 2.1%] | 4/78 = 5.1% [2.0%, 12.5%] |
-| False approvals (invalid claims accepted) | 0/6 | 0/6, tied |
+| False disputes (wrongly-disputed of each method's own disputes) | 0/176 = 0% [0%, 2.1%] | 4/78 = 5.1% [2.0%, 12.5%] |
+| False approvals (wrongly-accepted of each method's own accepts, n=6 both) | 0/6 | 0/6, tied |
 | Mean tool/decide calls per claim | 0 (fixed code) | 4.89 of a 5-step budget |
 
 Paired on the same claims: of the 4 where exactly one was wrong about a false dispute, all 4 were the model,
