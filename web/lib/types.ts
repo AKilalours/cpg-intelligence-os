@@ -262,7 +262,7 @@ export interface CaseRow {
   agent_version: string; human_action: string | null; reviewer: string | null; differs_from_engine: boolean;
   as_of: string; window_open: boolean;
 }
-export interface ToolCall { tool: string; params?: string[]; rows?: number; kind?: string; calculation_id?: number }
+export interface ToolCall { tool: string; params?: string[]; rows?: number | null; kind?: string; calculation_id?: number; why?: string }
 export interface CaseDetail extends CaseRow {
   finding: { action: string; reason: string; request: string | null; recoverable: string;
              facts: { fact: string; value: unknown }[]; tool_calls: ToolCall[] };

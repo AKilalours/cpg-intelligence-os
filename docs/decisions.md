@@ -1490,3 +1490,80 @@ it: the two collision claims from decision 125 (R-0000041, R-0000740) request th
 Open: the 27 false disputes (in total, across the 8 worlds) the check does not touch are ordinary arithmetic
 disagreements with the answer key, a different problem than a wrong invoice; closing that gap is future work,
 not this one.
+
+## 127. The agent chooses its own next step: the rule before the score
+
+Everything through 126 is a fixed playbook: `investigate.py`'s `_one()` is an if/elif chain written by a
+person, with a few retrieval- or consistency-informed branches spliced in. This module (`cpgos/agent/model_agent.py`)
+replaces the choice of *which branch to take* with a local model (Ollama, `llama3.1:8b`, $0) that picks the next
+tool to call, claim by claim, until it is ready to decide -- the same guardrails, the same filing cabinet, a
+different hand choosing which drawer to open.
+
+**Guardrails**, unconditional: the model never touches the database. Every tool call (`promotions`, `pos`,
+`invoice`, `earlier_claims`, `retrieval`) is executed by this code under the same read-only `cpgos_agent` role
+as today's agent (`cpgos/agent/tools.py`, `cpgos/agent/retrieval.py`) -- it only ever sees the text this module
+writes back. A model is never trusted to do arithmetic (the rule already stated in `cpgos/documents/vlm.py`):
+the model's "decide" step gives only `action` (accept, dispute, request) and `why`; it never supplies a dollar
+figure. The recoverable amount comes from whichever tool established real support: `pos`, once a store and its
+promotion(s) are known, computes the scan-back arithmetic directly (the same formula `_infer_store` already
+uses); `invoice`, once an exact match is found *and* checked against `_invoice_consistent()` (decision 126),
+computes the shortage or late-fee arithmetic the same way `_resolve_invoice` does. Absent either, a dispute
+falls back to the engine's own `recoverable_amount` -- and a dispute on a claim the engine never decided at
+all (`needs_evidence`), with no support ever established by a tool, is refused and turned into a request
+instead: inventing a number there is worse than asking.
+
+**Scope**: a claim the engine already finds `valid` is accepted immediately, zero model calls -- there is no
+choice to make there, today's playbook and the model loop agree on it trivially, and skipping it keeps a local
+model's latency affordable. Every other claim (`needs_evidence`, `invalid`, `partially_valid`) goes through the
+loop, capped at 5 tool-call-or-decide steps; running out of steps without an explicit "decide" still uses
+whatever support a tool already established (found while testing: discarding it after step 4 flipped a correct
+accept into an unnecessary request) and only falls back to a plain request if nothing was established at all.
+
+**Scored only on fresh worlds never used before** (new seed range, 501+/5001+ -- neither `agent-seeds`'
+101+/2001+ nor `consistency-seeds`' 301+/3001+ nor the main world's 7), today's playbook (`inv.investigate`)
+against the model loop, same claims, false disputes, false approvals, requests, and tool-call counts, exact
+McNemar test, mirroring `cpgos/agent/seeds.py`. **Two fresh worlds**, not eight: a single structured tool-choice
+call to a local 8B model costs 2-5 seconds once warm, and a claim can take up to 5 of them, so this run is
+timed in tens of minutes rather than agent-seeds' and consistency-seeds' single-digit minutes. Two worlds is a
+real, disclosed limitation of pace, not of validity -- the Wilson interval this project already reports on
+every rate says exactly how much that smaller sample should be trusted, the same way it already does for the
+tiny store-damage samples in 124-126. Ship (make the model loop the one that populates live cases) only if
+false disputes and false approvals are each no worse than today's; report the honest result either way.
+
+**Scored on 2 fresh worlds (`make model-seeds`, report 51), 349 claims the engine had not already found valid:**
+
+| | Today's playbook | Model loop |
+|---|---|---|
+| False disputes (valid claims disputed) | 0/176 = 0% [0%, 2.1%] | 4/78 = 5.1% [2.0%, 12.5%] |
+| False approvals (invalid claims accepted) | 0/6 | 0/6, tied |
+| Mean tool/decide calls per claim | 0 (fixed code) | 4.89 of a 5-step budget |
+
+Paired on the same claims: of the 4 where exactly one was wrong about a false dispute, all 4 were the model,
+none were today's playbook (exact McNemar p = 0.125 -- not significant at 0.05 with only 4 discordant pairs,
+but the direction is unanimous: every disagreement favors today, none favor the model). **This fails the
+criterion written above outright**: false disputes are worse, not merely not-better, so this does not ship.
+`investigate()`'s default stays `inv.investigate` with no model; `investigate_with_model` remains available,
+scored, and honestly a loss today.
+
+**Why, by actually reading the 4 claims it got wrong** (docs/decisions.md 123 pattern: look at the mistakes,
+not just the rate): 3 are `scan_back_overclaim`, 1 is `scan_back_pos_incomplete` -- exactly the two rules
+`_one()`'s fixed playbook gives a specific second check before disputing (an overclaim past the promotion's
+*recorded* end is still valid if the shelf price stayed promotional after it; incomplete POS is asked about,
+never disputed). The model's tools hand it the same raw numbers (`pos`'s price-drop weeks cover the whole
+window, past the recorded end included) but not the specific cross-reference "is the claimed period past the
+promotion's own end, and did the price stay down after that" -- a two-hop inference the fixed code performs
+mechanically and an 8B local model, working from generic tool summaries alone, did not reliably make. On the
+`pos_incomplete` claim, the `pos` tool's own summary said the data was incomplete, and the model disputed
+anyway rather than asking -- a reliability gap, not a missing-capability one. Both are honest findings about
+*this* tool set and *this* model size, not an indictment of the approach.
+
+A second, independent problem shows up in the tool-call count: 4.89 of 5 steps on average, for claims the
+system prompt explicitly says often need none. The model essentially never decided early; it explored until
+the budget made it stop. Whether that changed any accept/dispute outcome in this run is unclear (the fallback
+on timeout already reuses whatever support was found, per the guardrail above), but it means every claim here
+cost close to the full 5 calls regardless, which is the real reason this was scored on 2 worlds, not 8.
+
+Open, for whoever picks this up next: give the model a tool that states the promotion's recorded end next to
+whether the price stayed promotional after it, instead of leaving that cross-reference to its own reasoning;
+look at why it almost never decides before the step cap despite being told to; and consider whether a larger
+or better-tuned model changes either finding before trying this again.

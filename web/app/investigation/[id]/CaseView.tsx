@@ -12,6 +12,10 @@ const TOOL: Record<string, string> = {
   claim: "Read the claim", engine_assessment: "Read the engine's check", promotions: "Looked up promotions on file",
   pos_weeks: "Read the retailer's POS", shelf_prices: "Checked shelf prices", accepted_against: "Checked earlier claims",
   record: "Recorded the arithmetic",
+  // A model-chosen step (docs/decisions.md 127) names a broader tool than the fixed playbook's own
+  // reads above; "why" (added below) is where its reasoning shows, not the record count.
+  pos: "Checked POS and shelf price", invoice: "Looked up the invoice", earlier_claims: "Checked earlier claims",
+  retrieval: "Searched the evidence on file",
 };
 
 type Drop = { week: string; price: string; prior_high: string };
@@ -93,8 +97,11 @@ export function CaseView({ c }: { c: CaseDetail }) {
                 <div className="rounded-xl border border-rule bg-sheet px-4 py-2.5">
                   <span className="font-semibold">{TOOL[t.tool] ?? t.tool}</span>
                   <span className="ml-2 text-sm text-muted">
-                    {t.tool === "record" ? `calculation #${t.calculation_id}` : `${t.rows ?? 0} record${t.rows === 1 ? "" : "s"}`}
+                    {t.tool === "record" ? `calculation #${t.calculation_id}`
+                      : t.rows === null || t.rows === undefined ? null
+                      : `${t.rows} record${t.rows === 1 ? "" : "s"}`}
                   </span>
+                  {t.why ? <p className="mt-1 text-sm italic text-muted">chose this because: {t.why}</p> : null}
                 </div>
               </li>
             ))}

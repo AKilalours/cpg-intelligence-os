@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-build
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-build
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -161,6 +161,9 @@ agent-seeds: $(PY)  ## The frozen agent vs the engine on fresh worlds (SEEDS=8),
 
 consistency-seeds: $(PY)  ## Engine with the invoice-consistency check (126) vs today's, fresh worlds (SEEDS=8), exact paired test ($0)
 	SEEDS=$(SEEDS) KEEP=$(KEEP) $(PY) scripts/consistency_seeds.py
+
+model-seeds: $(PY)  ## Model-chosen tool loop (127) vs today's fixed playbook, fresh worlds (SEEDS=2, slow: a local model), exact paired test ($0)
+	SEEDS=$(SEEDS) KEEP=$(KEEP) $(PY) scripts/model_seeds.py
 
 reconcile: $(PY)  ## Cash application + deduction validation, written by the engine role
 	$(PY) scripts/finance.py reconcile
