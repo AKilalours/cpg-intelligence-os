@@ -6,8 +6,12 @@ Usage:
     python scripts/finance.py evaluate    # replay both engines, score against eval.*, store the report
     python scripts/finance.py evidence    # hide or mis-key evidence realistically, once (see cpgos/finance/evidence.py)
     python scripts/finance.py restore-evidence  # repair records that evidence-1.0.0 altered (verified, all or nothing)
+    python scripts/finance.py evidence-design   # evidence retrieval (123), California only: top-5 hit rate
+    python scripts/finance.py evidence-score    # evidence retrieval (123), scored once on Texas and Wisconsin
 
-No LLM is called by any of these. Requires CPGOS_DATABASE_URL and a completed `make load-m5`.
+No LLM is called by any of these except evidence-design and evidence-score, which embed the evidence
+corpus with a local Ollama model ($0; `ollama pull nomic-embed-text`) and fail with a clear message if
+Ollama is not running. Requires CPGOS_DATABASE_URL and a completed `make load-m5`.
 """
 
 from __future__ import annotations
@@ -185,6 +189,75 @@ def _print_agent(rid, s) -> None:
             print(f"  differs: {x}")
 
 
+def _distributor(conn) -> int:
+    return conn.execute("SELECT partner_id FROM trading_partner WHERE partner_type = 'distributor'").fetchone()[0]
+
+
+def cmd_evidence_design(conn) -> int:
+    """Evidence retrieval (decisions.md 123), California only: top-5 hit rate against the true decisive
+    record for BM25-only, embedding-only, and the 0.5/0.5 hybrid. Rerunnable; the scoring region is not shown."""
+    from cpgos.agent.evidence_score import CONFIGS, build_retriever, score_retrieval
+    partner = _distributor(conn)
+    ids = [r[0] for r in conn.execute("SELECT deduction_id FROM deduction")]
+    out = {name: score_retrieval(conn, build_retriever(conn, partner, **cfg), ids)["design_region"]
+          for name, cfg in CONFIGS.items()}
+    print(json.dumps(out, indent=1, default=str))
+    return 0
+
+
+def cmd_evidence_score(conn) -> int:
+    """Evidence retrieval (decisions.md 123), scored once on Texas and Wisconsin per retriever version:
+    top-5 hit rate for every config, and today's agent against the same agent with its two exact-join
+    heuristics swapped for a search over the evidence corpus, on the same claims."""
+    from psycopg.types.json import Jsonb
+    from cpgos.agent.evidence_score import CONFIGS, EVIDENCE_SCORE_VERSION, build_retriever, compare_decisions, score_retrieval
+    from cpgos.agent.retrieval import RETRIEVAL_VERSION
+    done = conn.execute("SELECT report_id FROM eval.report WHERE kind = 'evidence' AND body->>'version' = %s",
+                        (EVIDENCE_SCORE_VERSION,)).fetchone()
+    if done:
+        print(f"{EVIDENCE_SCORE_VERSION} was already scored (report {done[0]}). A retriever change needs a new "
+              "version; scoring the same version twice would let it be tuned on the scoring region.")
+        return 1
+    partner = _distributor(conn)
+    ids = [r[0] for r in conn.execute("SELECT deduction_id FROM deduction")]
+    retrievers = {name: build_retriever(conn, partner, **cfg) for name, cfg in CONFIGS.items()}
+    retrieval_report = {name: score_retrieval(conn, r, ids) for name, r in retrievers.items()}
+    design_hits = {name: (rep["design_region"]["top5_hit_rate"]["rate"] or 0) for name, rep in retrieval_report.items()}
+    chosen = max(design_hits, key=lambda n: (design_hits[n], n == "bm25_only"))   # ties go to the simpler one
+    decisions = compare_decisions(conn, retrievers[chosen], ids)
+    body = {"version": EVIDENCE_SCORE_VERSION, "retrieval_version": RETRIEVAL_VERSION, "chosen": chosen,
+           "design_region_top5_hit_rate": design_hits, "retrieval": retrieval_report, "decisions": decisions}
+    rid = conn.execute("INSERT INTO eval.report (kind, code_version, body) VALUES ('evidence', %s, %s) RETURNING report_id",
+                       (code_version(), Jsonb(json.loads(json.dumps(body, default=str))))).fetchone()[0]
+    _print_evidence(rid, body)
+    return 0
+
+
+def cmd_evidence_report(conn) -> int:
+    """Print the latest stored evidence-retrieval report again (no scoring)."""
+    row = conn.execute("SELECT report_id, body FROM eval.report WHERE kind = 'evidence' ORDER BY report_id DESC LIMIT 1").fetchone()
+    if row is None:
+        print("No evidence report yet: run make evidence-score")
+        return 1
+    _print_evidence(row[0], row[1])
+    return 0
+
+
+def _print_evidence(rid, body) -> None:
+    print(f"report {rid}: {body['version']} chose {body['chosen']} on California (top-5 hit rate "
+          f"{body['design_region_top5_hit_rate']})")
+    r = body["retrieval"][body["chosen"]]["report_region"]
+    print(f"  {body['chosen']} on {'+'.join(r['regions'])}: {r['claims_with_a_decisive_record']} claims with a decisive "
+          f"record, top-5 hit rate {r['top5_hit_rate']['k']}/{r['top5_hit_rate']['n']}, recall@5 {r['recall_at_5']},"
+          f" mean rank {r['mean_rank_of_first_gold_record']}; {r['no_decisive_record']} claims with no decisive"
+          f" record, {r['out_of_scope']} out of scope")
+    for name, dec in body["decisions"].items():
+        r = dec["report_region"]
+        print(f"  decisions ({name}): false disputes {r['false_disputes']['k']}/{r['false_disputes']['n']}"
+              f"  false approvals {r['false_approvals']['k']}/{r['false_approvals']['n']}"
+              f"  requests {r['requests']['n']}")
+
+
 def cmd_letters_local(conn) -> int:
     """The local model (Ollama, $0) drafts a letter for every open dispute and request case; each draft is kept
     only if every number in it traces to the case. Prints how many passed and what was invented."""
@@ -206,7 +279,8 @@ def cmd_letters_local(conn) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["world", "reconcile", "evaluate", "evidence", "restore-evidence",
-                                        "agent-design", "agent-score", "agent-report", "letters-local"])
+                                        "agent-design", "agent-score", "agent-report",
+                                        "evidence-design", "evidence-score", "evidence-report", "letters-local"])
     args = ap.parse_args()
     with connect() as conn:
         conn.autocommit = True
@@ -214,7 +288,9 @@ def main() -> int:
         return {"world": cmd_world, "reconcile": cmd_reconcile, "evaluate": cmd_evaluate,
                 "evidence": cmd_evidence, "restore-evidence": cmd_restore_evidence,
                 "agent-design": cmd_agent_design, "agent-score": cmd_agent_score,
-                "agent-report": cmd_agent_report, "letters-local": cmd_letters_local}[args.command](conn)
+                "agent-report": cmd_agent_report, "evidence-design": cmd_evidence_design,
+                "evidence-score": cmd_evidence_score, "evidence-report": cmd_evidence_report,
+                "letters-local": cmd_letters_local}[args.command](conn)
 
 
 if __name__ == "__main__":

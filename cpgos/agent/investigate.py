@@ -13,11 +13,13 @@ and Wisconsin, like the engine (docs/phase3_agent.md).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from decimal import Decimal
 
 import psycopg
 from psycopg.types.json import Jsonb
 
+from cpgos.agent.retrieval import Retriever, claim_query
 from cpgos.agent.tools import Tools, price_drop_weeks
 from cpgos.finance.deductions import _iso_weeks, _verdict
 
@@ -48,7 +50,7 @@ class Finding:
     tool_calls: list[dict] = field(default_factory=list)
 
 
-def _one(t: Tools, did: int) -> Finding:
+def _one(t: Tools, did: int, retriever: Retriever | None = None) -> Finding:
     c, e = t.claim(did), t.engine_assessment(did)
     verdict, rule, ev = e["verdict"], e["rule"], e["evidence"] or {}
     f = Finding(did, c["claim_number"], verdict, rule, "accept", "", Decimal(e["recoverable_amount"]))
@@ -60,7 +62,7 @@ def _one(t: Tools, did: int) -> Finding:
 
     if verdict == "needs_evidence":
         if rule == "scan_back_missing_fields" and c["sku_id"] and c["period_start"] and c["period_end"]:
-            return _infer_store(t, c, f)
+            return _infer_store(t, c, f, retriever)
         f.action, f.request = "request", REQUESTS.get(rule, "the retailer's backup for this claim")
         f.reason = f"the engine could not decide ({rule.replace('_', ' ')}); this document closes the gap"
         if rule == "scan_back_pos_incomplete":
@@ -69,8 +71,7 @@ def _one(t: Tools, did: int) -> Finding:
 
     # The engine says the claim is not (fully) supported. Check what could make that wrong first.
     if rule == "scan_back_no_agreement" and c["store_id"] and not earlier:
-        drops = price_drop_weeks(t.shelf_prices(c["store_id"], c["sku_id"], c["period_start"], c["period_end"]),
-                                 c["period_start"], c["period_end"])
+        drops = _price_drop_evidence(t, c, retriever)
         if drops:
             f.action, f.request = "request", "the promotion agreement for this store, item, and period"
             f.reason = "no agreement is on file, but the shelf price dropped like a promotion; ask before disputing"
@@ -108,10 +109,20 @@ def _one(t: Tools, did: int) -> Finding:
     return f
 
 
-def _infer_store(t: Tools, c: dict, f: Finding) -> Finding:
-    """A scan-back with no store: if exactly one store ran a promotion for this item in that period, check it."""
+def _infer_store(t: Tools, c: dict, f: Finding, retriever: Retriever | None = None) -> Finding:
+    """A scan-back with no store: if exactly one store ran a promotion for this item in that period, check it.
+
+    retriever: when given, the candidate stores come from searching the evidence corpus for this claim
+    (cpgos/agent/retrieval.py) instead of the exact SQL join below; the arithmetic that follows, once a
+    store is chosen, is unchanged either way (docs/decisions.md 123)."""
     promos = t.promotions(c["partner_id"], c["sku_id"], c["period_start"], c["period_end"])
-    stores = sorted({p["store_id"] for p in promos})
+    if retriever is None:
+        stores = sorted({p["store_id"] for p in promos})
+    else:
+        hits = retriever.search(claim_query(c), top_k=10, kinds={"promotion"})
+        stores = sorted({h.card.meta["store_id"] for h in hits
+                         if h.card.meta.get("sku_id") == c["sku_id"]
+                         and h.card.meta["start"] <= c["period_end"] and h.card.meta["end"] >= c["period_start"]})
     how = "the only store with a promotion for this item then"
     if len(stores) > 1 and c["claimed_units"]:
         # A scan-back claims the units a store sold. Of the stores that ran the promotion, keep those whose
@@ -168,8 +179,29 @@ def _infer_store(t: Tools, c: dict, f: Finding) -> Finding:
     return f
 
 
-def investigate(conn: psycopg.Connection, deduction_ids: list[int] | None = None) -> list[Finding]:
-    """Investigate claims as the agent role. Arithmetic is recorded; nothing in the ledger changes."""
+def _price_drop_evidence(t: Tools, c: dict, retriever: Retriever | None) -> list[dict]:
+    """Weeks the claimed period looks like it was priced as a promotion, from whichever evidence source
+    is given: the exact shelf-price join (today's agent) or the top of a search over the evidence corpus
+    (docs/decisions.md 123). Retrieval finds the same price-drop card today's heuristic computes directly,
+    rather than a different signal, so the comparison is about finding it, not about a different rule."""
+    if retriever is None:
+        return price_drop_weeks(t.shelf_prices(c["store_id"], c["sku_id"], c["period_start"], c["period_end"]),
+                                c["period_start"], c["period_end"])
+    for h in retriever.search(claim_query(c), top_k=5, kinds={"pos"}):
+        if h.card.meta.get("store_id") == c["store_id"] and h.card.meta.get("sku_id") == c["sku_id"]:
+            return [{"week": w} for w in h.card.meta.get("drop_weeks", [])
+                    if c["period_start"] <= date.fromisoformat(w) <= c["period_end"]]
+    return []
+
+
+def investigate(conn: psycopg.Connection, deduction_ids: list[int] | None = None,
+                retriever: Retriever | None = None) -> list[Finding]:
+    """Investigate claims as the agent role. Arithmetic is recorded; nothing in the ledger changes.
+
+    retriever: when given, the two branches that otherwise rely on exact SQL joins over a missing key
+    (no promotion on file, no store on the claim) decide from a search over the evidence corpus instead
+    (cpgos/agent/retrieval.py); every other branch is unaffected. Default None reproduces the agent
+    exactly as scored in docs/phase3_agent.md."""
     out = []
     with conn.transaction():
         conn.execute("SET LOCAL ROLE cpgos_agent")
@@ -178,7 +210,7 @@ def investigate(conn: psycopg.Connection, deduction_ids: list[int] | None = None
                ORDER BY 1""")]
         for did in ids:
             t = Tools(conn)
-            f = _one(t, did)
+            f = _one(t, did, retriever)
             f.tool_calls = t.log
             out.append(f)
     return out
