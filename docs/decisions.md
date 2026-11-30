@@ -1264,3 +1264,94 @@ The workspace picker is portalled to the page body: the nav's backdrop blur made
 fixed children, which clipped the picker to the nav bar on first render.
 
 README: led by recordings of the public build (Playwright, 900 px GIFs), with the full write-up folded below.
+
+## 123. Evidence retrieval for the investigation agent: the rule before the score
+
+Phase 3 (docs/phase3_agent.md) already finds evidence by exact SQL joins on store_id, sku_id, and dates through
+the damaged `observed.*` views. That works when the keys are clean. Two playbooks exist precisely because they
+are not: `scan_back_no_agreement` (no promotion on file) is turned into a request instead of a dispute by a
+hand-coded price-drop check over shelf prices, and `scan_back_missing_fields` (no store on the claim, `_infer_store`
+in cpgos/agent/investigate.py) infers the store by hand-coded arithmetic over every candidate store's POS. Both are
+exactly the shape of problem a retrieval layer is for: find the record that decides a claim when the foreign key
+to it is missing or unreliable, by searching free text instead of joining on a key you don't have.
+
+**Corpus.** One text "card" per record, built only from what `cpgos_agent` can already see (never the undamaged
+originals, never `eval.*`): a promotion card per `observed.promotion` row (store, SKU, dates, allowance); one
+POS/shelf-price summary card per (store, SKU) naming any weeks priced at or below 90% of the trailing 8-week high
+(the same signal `price_drop_weeks` computes today, so retrieval is tested on finding that evidence, not
+recomputing it); an earlier-claim card per other deduction for the same partner (claim number, code, amount,
+store, SKU, period); an invoice card per `observed` invoice/shipment/receipt (number, store, date, total, on-time
+or late, any short line). Spoils claims have no single decisive record (the allowance is a sum over every invoice
+in a quarter) and are out of scope for this metric, counted separately.
+
+**Hybrid search.** Hand-rolled BM25 (k1=1.5, b=0.75, lowercased whitespace tokens — no new dependency, consistent
+with this repo computing its own statistics rather than importing them) plus cosine similarity over Ollama
+`nomic-embed-text` embeddings (local, $0, already pulled). Each claim becomes a short query from its own fields
+(code, store if known, SKU, period, claimed units). Both scores are min-max normalized over the candidate set and
+combined as `hybrid = 0.5 * bm25_norm + 0.5 * cosine_norm`, chosen before any run, not tuned on a result. BM25-only
+and embedding-only are scored alongside the hybrid as baselines.
+
+**Gold**, without a schema change: the true decisive record is already fully determined by the undamaged base
+tables the generator writes (`promotion`, `invoice`, `invoice_line`) joined with `eval.gt_deduction`, read with a
+privileged connection the same way `cpgos/agent/score.py` reads the answer key — `cpgos_agent` never sees this.
+For a scan-back claim the gold record is the promotion(s) at the claim's true store, SKU, and period (zero records
+for a genuine `no_agreement` claim: there never was one). For shortage/late-fee the gold record is the invoice
+(plus the invoice line for shortage). `deduction.promotion_id`/`invoice_id` are not it: the generator never
+populates them (checked: 0 of 312 non-null in the loaded world).
+
+**Metric**, over claims with at least one gold record only (no-agreement and spoils claims are reported separately
+as "no decisive record" rather than folded into a rate that would reward guessing): top-5 hit rate (every gold
+record for that claim appears in the top 5 by score), recall@5, and the mean rank of the first gold record. Design
+once on California (`make evidence-design`, rerunnable); among BM25-only, embedding-only, and the 0.5/0.5 hybrid,
+whichever has the best top-5 hit rate on California ships, ties going to the simpler one (BM25-only has no model
+dependency). Scored once on Texas and Wisconsin (`make evidence-score`, refuses a second run of the same retriever
+version), like the engine and the agent before it.
+
+**Second measurement.** `investigate()` takes an optional retriever; when given one, the two heuristic branches
+above decide instead from the retriever's top result (a price-drop-flagged POS card in the top-k means "ask for
+the agreement"; a single promotion card clearly ahead of the rest among same-SKU candidates means "that store").
+Default `None` reproduces today's agent exactly (existing tests are unaffected). Scored with `cpgos/agent/score.py`
+on the same Texas-and-Wisconsin claims as today's agent: false disputes, false approvals, and requests, reported
+side by side. This is a measurement, not a ship gate — PR 2 ("the agent chooses its own next step") is where a
+change ships only if it is at least as accurate; here the honest result is reported either way.
+
+## 124. Evidence retrieval: scored, and a correctness bug the first run of `make evidence-design` caught
+
+Two bugs turned up building the corpus (cpgos/agent/retrieval.py), both worth recording because the first design
+run's own numbers exposed them rather than hiding them:
+
+1. `retailer_pos_week` and `store` belong to the retailer (there is one, in this world), not to the distributor
+   partner_id used to scope invoices and promotions. Filtering stores by the distributor's partner_id silently
+   returned zero rows, so the first corpus had promotion and claim cards but no POS and almost no invoice cards.
+2. Inside the loop building invoice cards, a nested lookup query (the short lines on that invoice) reused the same
+   cursor object the outer loop was iterating. Re-executing a cursor you are mid-iteration on truncates the outer
+   result to whatever had already been buffered client-side: 1,040 invoices became 1 card. Fixed by giving every
+   query its own cursor (a small `rows()` helper, the same shape as `Tools._rows`).
+
+With both fixed the corpus is 2,007 cards (1,040 invoice, 540 POS/price, 312 claim, 110 promotion, 5 term) and a
+third issue showed up in the hit-rate numbers themselves, not in a count: searching the whole corpus for every
+claim let "claim" cards win almost every time, because a claim's own query is built from the same fields its own
+card is built from — the current claim's card is a near-exact match for its own query, every time, crowding out
+the promotion or invoice that actually decides it. Fixed by scoping the candidate set to the kinds that could
+ever be the decisive record for that claim's kind (`Retriever.search(..., kinds={"promotion"})` for scan-backs,
+`{"invoice"}` for shortage and late fees) — not a loosening of the test, but the same domain fact
+`cpgos/agent/tools.py` already encodes by never looking a scan-back up in the invoice table.
+
+Scored on California (`make evidence-design`): top-5 hit rate BM25-only 108/108 (100%, mean rank of the gold
+record 1.07), hybrid 98/108 (90.7%), embedding-only 3/108 (2.8%, mean rank 198). BM25-only wins outright, not on
+the tie-break: the decisive signal is almost always an exact token (a store id, a SKU id, an invoice number), and
+cosine similarity over a general-purpose embedding does not privilege an exact numeric match over a topically
+similar one. BM25-only ships.
+
+Scored once on Texas and Wisconsin (`make evidence-score`, report 48): 121/122 claims with a decisive record found
+in the top 5 (99.2%, mean rank 1.05); 48 claims (spoils) are out of scope for this metric, 0 had no decisive
+record. The second measurement found no behavioral difference from today's agent at all: false disputes 0/38,
+false approvals 0/119, 13 requests, identically, with or without the retriever. That is a true result, not a
+strong one: in this world build only 1 Texas/Wisconsin claim ever reaches `scan_back_no_agreement` and 0 reach
+`scan_back_missing_fields` (California, the design region, has 2 and 1) — the heuristics this measurement swaps
+out are rare by construction (`p_promo_missing` 2%, `p_claim_store_missing` 3%), so this run shows retrieval does
+no harm where it was tried, not that it was tried hard. A later PR with a larger damage rate or a bigger world
+would give this a real sample size.
+
+Open: the "Evidence found" panel (web/app/investigation/[id]) shows the same ranked, kind-scoped search a
+reviewer can read today; it is not yet a channel for growing the sample above.

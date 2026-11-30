@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { snapshotIds } from "@/lib/snapshotParams";
 import { api } from "@/lib/api";
-import type { CaseDetail, CasePicture as Pic } from "@/lib/types";
+import type { CaseDetail, CasePicture as Pic, EvidencePanel as Evidence } from "@/lib/types";
 import { CasePicture } from "./CasePicture";
+import { EvidencePanel } from "./EvidencePanel";
 import { Notice } from "@/components/ui";
 import { CaseView } from "./CaseView";
 
@@ -14,12 +15,14 @@ export async function generateStaticParams() {
 
 export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [res, pic] = await Promise.all([api<CaseDetail>(`/api/cases/${encodeURIComponent(id)}`),
-                                        api<Pic>(`/api/cases/${encodeURIComponent(id)}/picture`)]);
+  const [res, pic, ev] = await Promise.all([api<CaseDetail>(`/api/cases/${encodeURIComponent(id)}`),
+                                            api<Pic>(`/api/cases/${encodeURIComponent(id)}/picture`),
+                                            api<Evidence>(`/api/cases/${encodeURIComponent(id)}/evidence`)]);
   return (
     <>
       <p className="mb-4 text-sm"><Link className="underline decoration-rule underline-offset-2 hover:decoration-ink" href="/investigation">All cases</Link></p>
       {res.ok && pic.ok ? <CasePicture p={pic.data} action={res.data.agent_action} reason={res.data.agent_reason} asOf={res.data.as_of} /> : null}
+      {ev.ok ? <EvidencePanel p={ev.data} /> : null}
       {res.ok ? <CaseView c={res.data} /> : <Notice kind="error" title="Case unavailable">{res.error}</Notice>}
     </>
   );

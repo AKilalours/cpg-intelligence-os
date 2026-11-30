@@ -847,6 +847,19 @@ def case_picture(case_id: int, conn: psycopg.Connection = Depends(get_conn)):
     return d
 
 
+from cpgos.agent.evidence_panel import evidence_panel as _evidence_panel  # noqa: E402
+
+
+@app.get("/api/cases/{case_id}/evidence")
+def case_evidence(case_id: int, conn: psycopg.Connection = Depends(get_conn)):
+    """Evidence retrieval (docs/decisions.md 123): a ranked search over the case's claim, with why each
+    record matched."""
+    d = _evidence_panel(conn, case_id)
+    if d is None:
+        raise HTTPException(404, f"no case {case_id}")
+    return d
+
+
 @_lru(maxsize=1)
 def _stp_items(_key: str):
     """The design world's would-be automatic postings with the answer key, loaded once per process."""
