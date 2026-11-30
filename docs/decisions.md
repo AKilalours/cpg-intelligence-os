@@ -1487,5 +1487,6 @@ for the fix to take effect -- its existing fallback already turns any `needs_evi
 `REQUESTS` entries were added only for a clearer message. `make reconcile` on the main database now reflects
 it: the two collision claims from decision 125 (R-0000041, R-0000740) request the invoice instead of disputing.
 
-Open: the 27 false disputes per world the check does not touch are ordinary arithmetic disagreements with the
-answer key, a different problem than a wrong invoice; closing that gap is future work, not this one.
+Open: the 27 false disputes (in total, across the 8 worlds) the check does not touch are ordinary arithmetic
+disagreements with the answer key, a different problem than a wrong invoice; closing that gap is future work,
+not this one.
