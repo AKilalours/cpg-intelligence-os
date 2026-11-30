@@ -13,7 +13,12 @@ const METHOD: Record<string, { label: string; color: string; dash?: string }> = 
   naive: { label: "Last week", color: "#9A9A9A", dash: "2 4" },
   ma13: { label: "13-week average", color: "#B08A3E" }, croston: { label: "Croston", color: "#7B6FAF" },
   sba: { label: "SBA", color: "#AF6F9B" }, ma4: { label: "4-week average", color: "#C9A66B" },
+  // Aggregate-only baselines (docs/decisions.md 128): scored on the test weeks alongside everything
+  // else, not wired into this page's per-series chart, so they never appear in METHOD-colored lines.
+  auto_arima: { label: "AutoARIMA", color: "#4A6FA5" }, ets: { label: "AutoETS", color: "#A5664A" },
+  theta: { label: "AutoTheta", color: "#6B8F6B" },
 };
+const ARIMA_FAMILY = ["auto_arima", "ets", "theta"];
 const CLASS: Record<string, string> = { smooth: "Smooth", erratic: "Erratic", intermittent: "Intermittent", lumpy: "Lumpy" };
 const SORT: [string, string][] = [["dollars", "Top sellers"], ["win", "LightGBM won most"], ["loss", "LightGBM lost most"]];
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -115,6 +120,34 @@ export function ForecastExplorer({ summary, initialList, initial }: { summary: F
         <div className="rounded-2xl bg-forest p-5 text-paper"><div className="font-serif text-4xl font-light">{summary.intervals ? pct(summary.intervals.test_coverage) : "–"}</div>
           <div className="mt-2 text-sm text-paper/80">of real weeks fell inside the 80% range</div></div>
       </div>
+
+      {summary.test ? (
+        <div className="rounded-2xl border border-rule bg-sheet p-5">
+          <div className="mb-2 text-sm font-bold">Every method, weighted error on the test weeks (lower is better)</div>
+          <div className="grid gap-2">
+            {Object.entries(summary.test.scores).sort((a, b) => a[1].wrmsse - b[1].wrmsse).map(([k, v]) => {
+              const worst = Math.max(...Object.values(summary.test!.scores).map((x) => x.wrmsse));
+              return (
+                <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
+                  <span className="truncate">
+                    <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: METHOD[k]?.color ?? "#999" }} />
+                    {METHOD[k]?.label ?? k}
+                  </span>
+                  <span className="h-2.5 rounded-full bg-paper"><span className="block h-full rounded-full" style={{ width: `${(v.wrmsse / worst) * 100}%`, background: METHOD[k]?.color ?? "#999" }} /></span>
+                  <span className="text-right tabular-nums">{v.wrmsse.toFixed(3)}</span>
+                </div>
+              );
+            })}
+          </div>
+          {summary.test.arima_family_eligible_series !== undefined ? (
+            <p className="mt-2 text-xs text-muted">
+              AutoARIMA, AutoETS, and AutoTheta need a complete (no missing-week) recent history to fit: scored on
+              {" "}{summary.test.arima_family_eligible_series.toLocaleString()} of {summary.series.toLocaleString()} series.
+              The rest already need the intermittent-demand methods (Croston, SBA, TSB) above.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search item, e.g. FOODS_3_090" aria-label="Search item"

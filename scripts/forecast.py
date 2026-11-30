@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from cpgos.forecast import backtest as bt, data  # noqa: E402
 
-VERSION = "forecast-1.0.0"
+VERSION = "forecast-1.1.0"   # 1.1: AutoARIMA/ETS/Theta join the comparison (docs/decisions.md 128); what ships is unchanged
 OUT = ROOT / "local_runs"
 
 
@@ -53,7 +53,7 @@ def cmd_gbm_origin(i: int) -> int:
     return 0
 
 
-def cmd_design(no_gbm: bool) -> int:
+def cmd_design(no_gbm: bool, no_stats: bool = False) -> int:
     t0 = time.time()
     w, origins = _dev_view()
     print(f"{VERSION} design: {w.units.shape[0]} series, history to {w.weeks[-1]}, dev origins "
@@ -61,7 +61,7 @@ def cmd_design(no_gbm: bool) -> int:
     errors, scores = [], {}
     names = None
     for i, o in enumerate(origins):
-        fcs = bt.forecasts_at(w, o, with_gbm=not no_gbm, cache_dir=CACHE)
+        fcs = bt.forecasts_at(w, o, with_gbm=not no_gbm, with_stats=not no_stats, cache_dir=CACHE)
         names = names or list(fcs)
         errors.append(bt.per_series_rmsse(w, o, fcs))
         if i == len(origins) - 1:
@@ -108,7 +108,7 @@ REPORT = ROOT / "reports" / f"{VERSION}_test.json"
 
 
 def cmd_score() -> int:
-    from cpgos.forecast import compare, gbm, metrics
+    from cpgos.forecast import compare, gbm, metrics, stats_models
     if REPORT.exists():
         print(f"already scored ({REPORT.relative_to(ROOT)}); the test weeks are scored once per version")
         return 0
@@ -119,18 +119,26 @@ def cmd_score() -> int:
     fcs = {name: f(hist.units, data.HORIZON) for name, f in __import__("cpgos.forecast.models", fromlist=["LOCAL"]).LOCAL.items()}
     fcs["lgbm"] = gbm.lgbm(hist, o)
     fcs["combo"] = np.mean([fcs[k] for k in bt.COMBO], axis=0)
+    ts = time.time()
+    fcs.update(stats_models.forecast_all(hist.units, data.HORIZON))
+    n_elig = int((~np.isnan(fcs["auto_arima"]).any(axis=1)).sum())
+    print(f"   ARIMA/ETS/Theta: {n_elig} of {hist.units.shape[0]} series eligible (complete last "
+          f"{stats_models.WINDOW} weeks)  {time.time() - ts:.0f}s", flush=True)
     train, actual = full.units[:, :o], full.units[:, o:o + data.HORIZON]
     wts, cls, sc = metrics.weights(train, full.price[:, :o]), metrics.demand_class(train), metrics.scale(train)
     scores = {k: metrics.summary(actual, f, train, wts, cls) for k, f in fcs.items()}
     r = {k: metrics.rmsse(actual, f, sc) for k, f in fcs.items()}
-    paired = {f"{SHIPPED}_vs_{k}": compare.paired_bootstrap(r[SHIPPED], r[k], wts) for k in ("ses", "seasonal_naive", "tsb", "combo")}
+    paired = {f"{SHIPPED}_vs_{k}": compare.paired_bootstrap(r[SHIPPED], r[k], wts)
+             for k in ("ses", "seasonal_naive", "tsb", "combo", *stats_models.NAMES)}
     classes = {c: int((cls == c).sum()) for c in metrics.CLASSES}
-    body = {"version": VERSION, "gbm": gbm.VERSION, "shipped": SHIPPED, "test_weeks": [str(full.weeks[o]), str(full.weeks[-1])],
-            "series": int(full.units.shape[0]), "series_by_class": classes, "scores": scores, "paired": paired}
+    body = {"version": VERSION, "gbm": gbm.VERSION, "stats_models": stats_models.VERSION, "shipped": SHIPPED,
+            "test_weeks": [str(full.weeks[o]), str(full.weeks[-1])], "series": int(full.units.shape[0]),
+            "series_by_class": classes, "arima_family_eligible_series": n_elig, "scores": scores, "paired": paired}
     REPORT.parent.mkdir(exist_ok=True)
     REPORT.write_text(json.dumps(body, indent=1, default=float))
     print(f"{VERSION} TEST (scored once): {full.weeks[o]} to {full.weeks[-1]}, {full.units.shape[0]} series {classes}")
-    for k in ("seasonal_naive", "naive", "ma13", "ses", "croston", "sba", "tsb", "combo", "lgbm"):
+    for k in ("seasonal_naive", "naive", "ma13", "ses", "croston", "sba", "tsb", "combo",
+             *stats_models.NAMES, "lgbm"):
         print(_row(k + (" (shipped)" if k == SHIPPED else ""), scores[k]))
     for k, v in paired.items():
         print(f"   {k}: {v}")
@@ -204,13 +212,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["design", "gbm-origin", "score", "publish"])
     ap.add_argument("--no-gbm", action="store_true")
+    ap.add_argument("--no-stats", action="store_true", help="skip AutoARIMA/ETS/Theta (slow): fast dev iteration only")
     ap.add_argument("--origin", type=int, default=0)
     a = ap.parse_args()
     if a.command == "score":
         return cmd_score()
     if a.command == "publish":
         return cmd_publish()
-    return cmd_gbm_origin(a.origin) if a.command == "gbm-origin" else cmd_design(a.no_gbm)
+    return cmd_gbm_origin(a.origin) if a.command == "gbm-origin" else cmd_design(a.no_gbm, a.no_stats)
 
 
 if __name__ == "__main__":

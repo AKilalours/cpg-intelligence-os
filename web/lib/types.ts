@@ -305,8 +305,9 @@ export interface ForecastSeries extends ForecastBrief {
 export interface ForecastSummary {
   version: string; gbm: string; series: number; classes: Record<string, number>; stores: string[];
   test_weeks: string[]; future_weeks: string[];
-  test: null | { paired: Record<string, { difference: number; ci95: number[]; relative: number }>;
-    scores: Record<string, { wrmsse: number }> };
+  test: null | { shipped?: string; arima_family_eligible_series?: number;
+    paired: Record<string, { difference: number; ci95: number[]; relative: number }>;
+    scores: Record<string, { wrmsse: number; series_scored?: number }> };
   intervals: null | { test_coverage: number; test_coverage_by_class: Record<string, number> };
 }
 

@@ -1573,3 +1573,61 @@ Open, for whoever picks this up next: give the model a tool that states the prom
 whether the price stayed promotional after it, instead of leaving that cross-reference to its own reasoning;
 look at why it almost never decides before the step cap despite being told to; and consider whether a larger
 or better-tuned model changes either finding before trying this again.
+
+## 128. ARIMA-family baselines in the rolling-origin backtest: the rule before the score
+
+`statsforecast`'s AutoARIMA, AutoETS, and AutoTheta (`cpgos/forecast/stats_models.py`) join the existing
+baselines (`cpgos/forecast/models.py`'s naive/seasonal-naive/averages/SES/Croston family, `cpgos/forecast/gbm.py`'s
+LightGBM) in the same rolling-origin backtest, scored through the same pipeline (`cpgos/forecast/metrics.py`,
+`cpgos/forecast/compare.py`) -- nothing about how a method is judged changes, only which methods are judged.
+
+**The one real design question, decided before any of this was fit:** `data.py`'s own rule is that a week an
+item was not stocked is NaN, never zero, and these three methods need a complete, gap-free series to fit at
+all. Three options, in order of how bad each is: impute a NaN week as zero (misstates "not on the shelf" as
+"sold nothing," which decision 1 of this whole log already refuses to do); fit only on a series' *entire*
+history with no NaN anywhere (35.9% of the 30,490 series -- most items started selling partway through the
+window, so this throws out two-thirds of the catalogue for a reason that has nothing to do with whether ARIMA
+suits them); or fit on each series' most recent 104 weeks only, requiring *that* window to be complete (90.0%
+of series) -- the same training-window length `gbm.py` already uses for LightGBM, so this is not a new
+assumption, just the same one applied to the same place. Chosen: the third. A series that still has a gap in
+its last 104 weeks gets no forecast from these three methods at all (`np.nan`, not zero, not an impute) --
+`metrics.rmsse`/`summary` already exclude a NaN forecast from a method's own WRMSSE and `series_scored` count,
+the exact mechanism every other method's own gaps already rely on, so no new code was needed to keep this
+honest. `AutoTheta`/`AutoETS`/`AutoARIMA` all get `season_length=52` (annual, weekly data); the long-format
+frame statsforecast needs is built with an integer `ds` (0..T-1) and `freq=1` -- every series shares the same
+week-index columns already, so the real calendar date adds nothing a plain integer doesn't already carry, and
+skipping it keeps the one new dependency (`statsforecast==2.1.1`, `requirements.lock`) to exactly what is used.
+
+**Scored at the same dev origins as everything else (`make forecast-design`, rerunnable) and once on the held-out
+final 8 weeks (`make forecast-score`).** The test report's version bumps to `forecast-1.1.0`: `forecast-1.0.0`'s
+report (decision 103, LightGBM shipped) is a frozen, already-scored file and stays exactly as it is; a new
+version number is a new file, not a rewrite. Paired bootstrap (`compare.paired_bootstrap`, already used for
+`lgbm_vs_ses` etc.) adds `lgbm_vs_auto_arima`, `lgbm_vs_ets`, `lgbm_vs_theta`, over whichever series both sides
+have a real number for. Shown in Planning as one more row each in the same aggregate comparison the page
+already reads from `summary.test.scores` -- not wired into the per-series interactive chart (`cmd_publish`),
+which would need these three fit at the per-series "future" origin too, a separate, heavier addition left open
+below. Reported honestly either way: this adds baselines to compare LightGBM against, it does not change what
+ships (`SHIPPED = "lgbm"`, decision 103, untouched).
+
+**Scored once on the held-out final 8 weeks (`reports/forecast-1.1.0_test.json`), same 30,490 series, same test
+weeks as `forecast-1.0.0`.** 27,456 of 30,490 series (90.0%, matching the design-region figure above) had a
+complete last-104-week window and got a real forecast from all three; the other 3,034 get no number from these
+three at all, never a zero, the same thing every other method's own gaps already do.
+
+| Method | WRMSSE | vs. LightGBM (paired bootstrap, same eligible series) |
+|---|---|---|
+| LightGBM (shipped) | **0.8551** | |
+| AutoARIMA | 0.9029 | LightGBM lower by 0.0481, 5.3% relative [95% CI 4.1%, 6.1%] |
+| AutoETS | 0.9101 | LightGBM lower by 0.0553, 6.1% relative [4.7%, 6.9%] |
+| AutoTheta | 0.9194 | LightGBM lower by 0.0645, 7.0% relative [5.6%, 7.9%] |
+
+LightGBM wins against all three, on the same held-out weeks, by a margin whose confidence interval excludes
+zero in every case. **Ships unchanged**: `SHIPPED = "lgbm"` stays exactly as decision 103 left it; nothing here
+was close enough to warrant revisiting that. The honest value of this PR is the comparison itself (Planning now
+shows every method side by side, including these three, with the 10.0% of the catalogue they cannot cover named
+explicitly) and a documented $0 local check that a more standard forecasting method was tried and did not beat
+what already ships.
+
+Open: fit the ARIMA family at the per-series "future" origin too, so the interactive chart in `cmd_publish` can
+show them alongside LightGBM on a specific item, not only in the aggregate table; consider whether a shorter or
+longer window changes which series are eligible without changing which method wins.
