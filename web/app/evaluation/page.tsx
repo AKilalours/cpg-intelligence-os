@@ -1,4 +1,5 @@
 import { AgentProof, type AgentReport } from "./AgentProof";
+import { EntityProof, type EntityReport } from "./EntityProof";
 import { NextSteps } from "@/components/Journey";
 import { api } from "@/lib/api";
 import { count, money, pct, rateText, when } from "@/lib/format";
@@ -19,11 +20,12 @@ const NOISE: Record<string, string> = {
 };
 
 export default async function EvaluationPage() {
-  const [report, runs, story, agent] = await Promise.all([
+  const [report, runs, story, agent, entities] = await Promise.all([
     api<EvaluationReport | null>("/api/evaluation/latest?kind=phase2a"),
     api<IngestionRun[]>("/api/ingestion-runs?limit=100"),
     api<RulePoint[]>("/api/evaluation/routing-history"),
     api<AgentReport | null>("/api/evaluation/latest?kind=agent"),
+    api<EntityReport | null>("/api/evaluation/latest?kind=entities"),
   ]);
   const rejected = runs.ok ? runs.data.filter((r) => r.status === "rejected") : [];
   return (
@@ -34,6 +36,7 @@ export default async function EvaluationPage() {
       />
       {story.ok ? <RuleStory points={story.data} /> : null}
       {agent.ok && agent.data ? <AgentProof r={agent.data} /> : null}
+      {entities.ok && entities.data ? <EntityProof r={entities.data} /> : null}
       {!report.ok ? (
         <Notice kind="error" title="Evaluation unavailable">{report.error}</Notice>
       ) : report.data === null ? (

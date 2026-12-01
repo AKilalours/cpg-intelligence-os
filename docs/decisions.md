@@ -1631,3 +1631,84 @@ what already ships.
 Open: fit the ARIMA family at the per-series "future" origin too, so the interactive chart in `cmd_publish` can
 show them alongside LightGBM on a specific item, not only in the aggregate table; consider whether a shorter or
 longer window changes which series are eligible without changing which method wins.
+
+## 129. Entity reconciliation: the rule before the score
+
+This project's own finance world has exactly one retailer, "Walmart (M5)", and one distributor, "KeHE"
+(`cpgos/finance/world.py`) -- a single name has no variant problem worth measuring, and the schema's own
+`partner_external_id`/`product_identifier` tables (decision 5, migration 0002) were designed for exactly this
+and have sat unused since Phase 1. To measure fuzzy matching honestly needs a directory with real near-neighbors
+to tell apart, so `cpgos/entities/directory.py` adds a small, hand-built list of 24 real, publicly known retailer
+names and 12 real distributor names (Walmart, Target, Kroger, Costco, KeHE, UNFI, Sysco, and so on) -- public
+knowledge, not a licensed dataset, the same level of fact as the Inmar/HighRadius rates already cited in
+`docs/confido_fit.md`. For product, the canonical set is the real M5 `sku_code`s already in the database; no new
+data.
+
+**Variants**, `cpgos/entities/variants.py`: deterministic, the same overlay style as the reference damage in
+decision 125 -- which op applies, and any randomness that op itself needs, both come from `draw(seed, kind, key)`
+(`cpgos/finance/evidence.py`), never an unseeded RNG, so the exact held-out set can be regenerated from the seed
+alone. Name ops: a one-character typo, drop or add a legal suffix (Inc/LLC/Corp/Co/Ltd), abbreviate a known word
+(Corporation to Corp, Wholesale to Whsl), swap the first two words, drop the last word, change case. Code ops: a
+one-character typo, an adjacent-character transpose, drop a separator, change case, truncate the last character,
+duplicate a character. A variant is never a no-op (checked: `test_entities.py`); a real OCR misread or a
+remittance payer's own spelling is exactly this shape of noise, not randomly scrambled text.
+
+**Four methods**, `cpgos/entities/match.py`: exact string equality; normalized (lowercased, punctuation
+stripped, legal suffixes removed for names); character n-gram Jaccard (`cpgos/agent/retrieval.py::ngram_similarity`,
+reused, not reimplemented); cosine similarity over Ollama `nomic-embed-text` embeddings. The last two only ever
+auto-accept when the top candidate clears a threshold and beats the runner-up by a margin -- the same
+confidence-over-coverage bar `_resolve_invoice` already uses for a damaged invoice reference (decision 125):
+a wrong guess here would misdirect real correspondence to the wrong retailer or the wrong SKU, not just rank it
+low. Below the bar, or no candidate at all for exact/normalized: sent to a person, never guessed.
+
+**Design pass** (`make entity-design`, rerunnable, seed 701, 8 variants per retailer/distributor name and 3 per
+a 300-SKU sample): thresholds were set before this ran (0.5/0.15 n-gram and 0.8/0.03 embedding for names, mirroring
+the retrieval defaults already in this repo) and checked only for catastrophic failure, not fit to the result --
+the one adjustment made here, before any held-out data was touched, was raising the code n-gram bar to 0.85/0.1
+after design data showed why a looser one is unsafe for codes specifically: two real SKU codes a single digit
+apart (`FOODS_3_152` next to `FOODS_3_153`) can make a typo'd variant of one score higher against the *other*,
+confidently and wrongly -- the same collision shape decision 126 found for invoice numbers, now found for product
+codes, by exact match as readily as by n-gram (both matched `FOODS_2_271`'s typo variant to the real but wrong
+`FOODS_3_271`, confidence 1.0). No threshold removes this risk entirely; 0.85/0.1 was chosen to keep it rare, not
+to eliminate it, and that limit is reported, not hidden.
+
+**Ship rule, fixed before the held-out run:** per entity kind (name, code), the method with the highest recall
+among those with no wrong auto-accept on the design pass ships; a design-pass lead is treated as noise rather
+than a real win when the two methods' 95% intervals overlap as heavily as embedding's did against n-gram's on
+names in this design pass, and ties (including that kind of practical tie) go to the simpler, cheaper method --
+the same tie-break order already used for retrieval (decision 123): exact, normalized, n-gram, embedding.
+
+**Scored once on held-out variants never used while designing** (`make entity-score`, seed 7001, refuses a
+second run of the same version): 24 retailers + 12 distributors x 8 variants = 288 name variants; a fresh
+300-SKU sample x 3 variants = 900 code variants.
+
+| Name variants (n=288) | Precision | Recall | Sent to a person |
+|---|---|---|---|
+| Exact | n/a (0 accepted) | 0% | 100% |
+| Normalized | 100% (80/80) | 27.8% [22.9%, 33.2%] | 72.2% |
+| N-gram (0.5/0.15) | 100% (186/186) | 64.6% [58.9%, 69.9%] | 35.4% |
+| Embedding | 100% (182/182) | 63.2% [57.5%, 68.6%] | 36.8% |
+
+| Code variants (n=900) | Precision | Recall | Sent to a person |
+|---|---|---|---|
+| Exact | 0% (0/3, 3 wrong) | 0% | 99.7% |
+| Normalized | 99.2% (392/395) | 43.6% [40.4%, 46.8%] | 56.1% |
+| N-gram (0.85/0.1) | 98.8% (484/490) | 53.8% [50.5%, 57.0%] | 45.6% |
+| Embedding | 96.3% (436/453) | 48.4% [45.2%, 51.7%] | 49.7% |
+
+**Shipped: character n-gram, both kinds.** On names it wins outright on the held-out set too (64.6% recall
+against embedding's 63.2%, both at 100% precision), not only by the design-pass tie-break, and needs no Ollama
+call at match time. On codes it is the clear winner on both precision and recall; embeddings are measurably
+worse at telling two digit-strings apart, the same finding decision 125 already made for invoice references.
+Exact match is not shipped for either kind: on names it is useless against disclosed noise by construction (a
+variant is never identical to its canonical); on codes it is actively dangerous -- all 3 of its held-out
+auto-accepts were confidently wrong, the same pure-digit-collision risk the design pass already showed (and
+decision 126 already found for invoice numbers). No method reaches 100% precision on codes: a single-digit
+typo of one real SKU can land on a different real SKU, and nothing short of a second signal (a store, a
+description, a price) can fully rule that out -- reported as a real limit, not threshold-tuned away.
+
+Open: wire the shipped n-gram matcher somewhere a real free-text name or code is read today (the one real
+candidate, FATURA's `seller_name`/`buyer_name`, is itself fake/unrelated template data per `cpgos/documents
+/fatura.py`, not a real retailer or distributor name -- there is no live field in this project's own pipeline yet
+that needs this); until then it is shown on the Evaluation Lab page as a scored, honest capability with example
+"matched to" chips, not yet load-bearing in any live decision.
