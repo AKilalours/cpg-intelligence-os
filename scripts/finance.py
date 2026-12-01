@@ -347,12 +347,78 @@ def cmd_letters_local(conn) -> int:
     return 0
 
 
+def _product_codes(conn, limit: int) -> list[str]:
+    return [r[0] for r in conn.execute("SELECT sku_code FROM product ORDER BY sku_id LIMIT %s", (limit,))]
+
+
+def cmd_entity_design(conn) -> int:
+    """Entity reconciliation (decisions.md 129), design pass only: exact, normalized, n-gram, and embedding
+    against a disclosed, deterministic set of name and code variants (seed 701). Rerunnable."""
+    from cpgos.entities import score as sc
+    from cpgos.entities.variants import code_variant, name_variant
+    names = sc.partner_candidates()
+    codes = _product_codes(conn, 300)
+    name_vars = sc.build_variants(sc.DESIGN_SEED, names, sc.N_PER_CANONICAL, name_variant)
+    code_vars = sc.build_variants(sc.DESIGN_SEED, codes, sc.N_PER_PRODUCT, code_variant)
+    out = {"name": sc.score_all(name_vars, names, "name"), "code": sc.score_all(code_vars, codes, "code")}
+    print(json.dumps(out, indent=1, default=str))
+    return 0
+
+
+def cmd_entity_score(conn) -> int:
+    """Entity reconciliation (decisions.md 129), scored once on held-out variants (seed 7001) never used
+    while designing: exact, normalized, n-gram, and embedding, precision, recall, and the review-queue rate."""
+    from psycopg.types.json import Jsonb
+    from cpgos.entities import score as sc
+    from cpgos.entities.variants import code_variant, name_variant
+    done = conn.execute("SELECT report_id FROM eval.report WHERE kind = 'entities' AND body->>'version' = %s",
+                        (sc.ENTITY_SCORE_VERSION,)).fetchone()
+    if done:
+        print(f"{sc.ENTITY_SCORE_VERSION} was already scored (report {done[0]}). A method or threshold change "
+              "needs a new version; scoring the same version twice would let it be tuned on the held-out set.")
+        return 1
+    names = sc.partner_candidates()
+    codes = _product_codes(conn, 300)
+    name_vars = sc.build_variants(sc.REPORT_SEED, names, sc.N_PER_CANONICAL, name_variant)
+    code_vars = sc.build_variants(sc.REPORT_SEED, codes, sc.N_PER_PRODUCT, code_variant)
+    scores = {"name": sc.score_all(name_vars, names, "name"), "code": sc.score_all(code_vars, codes, "code")}
+    examples = {"name": sc.example_matches("ngram", name_vars, names, "name", n_per=sc.N_PER_CANONICAL),
+               "code": sc.example_matches("ngram", code_vars, codes, "code", n_per=sc.N_PER_PRODUCT)}
+    body = {"version": sc.ENTITY_SCORE_VERSION, "shipped": "ngram", "scores": scores, "examples": examples}
+    rid = conn.execute("INSERT INTO eval.report (kind, code_version, body) VALUES ('entities', %s, %s) "
+                       "RETURNING report_id", (code_version(), Jsonb(json.loads(json.dumps(body, default=str))))
+                      ).fetchone()[0]
+    _print_entities(rid, body)
+    return 0
+
+
+def cmd_entity_report(conn) -> int:
+    """Print the latest stored entity-reconciliation report (scored by make entity-score) without scoring again."""
+    row = conn.execute("SELECT report_id, body FROM eval.report WHERE kind = 'entities' ORDER BY report_id DESC LIMIT 1").fetchone()
+    if row is None:
+        print("No entity report yet: run make entity-score")
+        return 1
+    _print_entities(row[0], row[1])
+    return 0
+
+
+def _print_entities(rid, body) -> None:
+    print(f"report {rid}: {body['version']}, shipped {body['shipped']}")
+    for kind, methods in body["scores"].items():
+        print(f"  {kind}:")
+        for meth, o in methods.items():
+            print(f"    {meth}: precision {o['precision']['rate']} ({o['precision']['k']}/{o['precision']['n']})"
+                  f"  recall {o['recall']['rate']} ({o['recall']['k']}/{o['recall']['n']})"
+                  f"  review {o['review_rate']['rate']}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["world", "reconcile", "evaluate", "evidence", "restore-evidence",
                                         "agent-design", "agent-score", "agent-report",
                                         "evidence-design", "evidence-score", "evidence-report",
                                         "evidence-damage-design", "evidence-damage-score", "evidence-damage-report",
+                                        "entity-design", "entity-score", "entity-report",
                                         "letters-local"])
     args = ap.parse_args()
     with connect() as conn:
@@ -365,6 +431,8 @@ def main() -> int:
                 "evidence-score": cmd_evidence_score, "evidence-report": cmd_evidence_report,
                 "evidence-damage-design": cmd_evidence_damage_design, "evidence-damage-score": cmd_evidence_damage_score,
                 "evidence-damage-report": cmd_evidence_damage_report,
+                "entity-design": cmd_entity_design, "entity-score": cmd_entity_score,
+                "entity-report": cmd_entity_report,
                 "letters-local": cmd_letters_local}[args.command](conn)
 
 
