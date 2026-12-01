@@ -21,6 +21,8 @@ with the uncertainty shown. Where a model lost, it was not shipped, and the page
 | Forecasts demand, 30,490 real series | **4.4%** lower error (WRMSSE 0.855) | Exponential smoothing 0.894; the 80% ranges held 79.5% of real weeks |
 | Finds lost sales (likely empty shelves) | **50.9%** of planted lost dollars caught, flagging 0.7% of real weeks | Est. **$879K** lost of $45.1M sold over 52 real weeks |
 | Reads deduction reason codes | **85.3%** right on wordings no reader trained on (682 of 800) | Hybrid: small classifier when confident, local 7B model otherwise |
+| Matches a messy retailer/distributor name to its canonical record | **100%** precision, **64.6%** auto-matched, rest sent to a person | Exact match: 0% auto-matched; embeddings: same accuracy, more review load |
+| Matches a messy product code to its canonical SKU | **98.8%** precision, **53.8%** auto-matched | Exact match: confidently wrong on 3 of 3 it accepted (digit collisions) |
 
 **Three honest negatives, kept on purpose:**
 - Predicting promotion lift: on 167 real price cuts the ML model's error (1.035) was worse than assuming no lift
@@ -39,4 +41,4 @@ LightGBM, local models through Ollama, a paid-model budget cap, 560+ tests in CI
 by GitHub Actions. Every design choice and its evidence: [docs/decisions.md](decisions.md).
 
 **Next:** expected deductions from the promotion plan and forecast, so an inflated claim is flagged before it is
-paid; and fuzzy matching of retailer and product name variants, scored by precision and recall on held-out variants.
+paid.

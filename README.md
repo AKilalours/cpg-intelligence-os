@@ -31,6 +31,7 @@
 | Evidence retrieval | **57.9%** top-5 hit rate finding a damaged reference's real invoice | exact-match join alone: **0%** |
 | Invoice-collision fix | false disputes of valid claims: **3.8%**, down from 5.5% | same claims, 8 worlds (p = 0.0002) |
 | Model-chosen agent loop | **not shipped**: false disputes 5.1% vs today's playbook's 0% | same unseen claims, 2 worlds |
+| Entity reconciliation | **100%** precision matching retailer/distributor names | **98.8%** precision matching product codes (exact match: 0 of 3) |
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | Lost sales | **50.9%** of test stock-out value found | 0.7% of real weeks flagged |
@@ -278,6 +279,30 @@ Every disagreement favored today's playbook. Reading the 4 wrong claims: 3 neede
 that an overclaim past a promotion's recorded end is still valid if the shelf price stayed promotional
 after it, and the model did not reliably make that two-hop inference from generic tool summaries. **Not
 shipped**: `investigate()`'s default stays the fixed playbook. See decision 127.
+
+**Entity reconciliation.** This project's own finance world has exactly one retailer and one
+distributor, so a disclosed, deterministic set of name and code variants (a typo, a legal suffix added
+or dropped, a swapped word order, a transposed character) was built against a small directory of real,
+publicly known retailer and distributor names and the real M5 product codes already in the database.
+Four methods compared -- exact, normalized, character n-gram, and embeddings -- scored once on held-out
+variants never used while choosing the method or its confidence threshold.
+
+| Held-out variants | Precision | Auto-matched | Sent to a person |
+|---|---|---|---|
+| Retailer/distributor names (n=288), n-gram (shipped) | **100%** | 64.6% | 35.4% |
+| Retailer/distributor names, exact match | n/a (0 accepted) | 0% | 100% |
+| Product codes (n=900), n-gram (shipped) | **98.8%** | 53.8% | 45.6% |
+| Product codes, exact match | 0% (0 of 3 accepted, all wrong) | 0.3% | 99.7% |
+
+Character n-gram ships for both: on names it beats embeddings outright on the held-out set (64.6%
+against 63.2%, both at 100% precision) with no model call needed; on codes it is the clear winner on
+both precision and recall. Exact match is not shipped for either: on names it never matches disclosed
+noise by construction, and on codes it is actively dangerous -- every one of its held-out auto-accepts
+was confidently wrong, a single digit landing on a different real SKU. No method reaches 100%
+precision on codes; that limit is reported, not threshold-tuned away. Shown on the Evaluation Lab page
+with example "matched to" chips. Not yet wired into a live field: the one candidate in this project's
+own pipeline, FATURA's extracted seller/buyer names, is unrelated template data, not a real retailer or
+distributor name. See decision 129.
 
 ## Phase 4 so far: automatic posting only where it is earned (measured)
 
