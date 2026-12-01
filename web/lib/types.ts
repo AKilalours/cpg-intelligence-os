@@ -238,7 +238,7 @@ export interface DocumentView {
 }
 
 export interface Reading {
-  reader: "rules" | "local_model" | "claude";
+  reader: "rules" | "local_model" | "hosted_model";
   field: string;
   value: string | null;
   bbox: [number, number, number, number] | null;

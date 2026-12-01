@@ -108,6 +108,15 @@ def submit(conn: psycopg.Connection, source_document_id: int, field_name: str, a
             "remembered": changed, "created_at": created.isoformat()}
 
 
+def _relabel_candidates(cands: dict | None) -> dict | None:
+    """field_decision.candidates was written with the key "claude" before this rename (routing.py's
+    decide()); translated here, not migrated, so every already-stored decision reads correctly without
+    rewriting history (CLAUDE.md: no vendor name reaches the API)."""
+    if not cands or "claude" not in cands:
+        return cands
+    return {("hosted_model" if k == "claude" else k): v for k, v in cands.items()}
+
+
 def document_view(conn: psycopg.Connection, source_document_id: int) -> dict | None:
     """What the reviewer sees: each field's machine decision, the readers' values, a box on the page
     when a reader located the value, and the latest human review. Never reads eval.* (no answer key)."""
@@ -129,7 +138,7 @@ def document_view(conn: psycopg.Connection, source_document_id: int) -> dict | N
                                   WHERE source_document_id = %s AND field_name = %s AND policy_version = %s
                                   ORDER BY field_review_id DESC LIMIT 1""", (source_document_id, f, policy)).fetchone()
             fields.append({"field": f, "kind": nz.FIELD_TYPES.get(f), "status": status, "value": value,
-                           "reason": reason, "candidates": cands, "bbox": box[0] if box else None,
+                           "reason": reason, "candidates": _relabel_candidates(cands), "bbox": box[0] if box else None,
                            "review": None if rev is None else {"action": rev[0], "value": rev[1], "reviewer": rev[2],
                                                                 "at": rev[3].isoformat()}})
     open_ = sum(1 for x in fields if x["status"] == "review" and x["review"] is None)
@@ -138,10 +147,12 @@ def document_view(conn: psycopg.Connection, source_document_id: int) -> dict | N
 
 
 def reader_of(extractor_version: str) -> str | None:
+    """The reader's public label -- never a vendor name (CLAUDE.md): this reaches the API and the
+    public snapshot verbatim as the "reader" field, not just a display string a page could translate."""
     if extractor_version.startswith("rules-"):
         return "rules"
     if "+anthropic:" in extractor_version:
-        return "claude"
+        return "hosted_model"
     if "+ollama:" in extractor_version:
         return "local_model"
     return None
@@ -158,7 +169,7 @@ def readings(conn: psycopg.Connection, source_document_id: int) -> list[dict]:
             continue
         seen.add((who, f))
         out.append({"reader": who, "field": f, "value": value, "bbox": bbox})
-    order = {"rules": 0, "local_model": 1, "claude": 2}
+    order = {"rules": 0, "local_model": 1, "hosted_model": 2}
     return sorted(out, key=lambda r: (order[r["reader"]], r["field"]))
 
 

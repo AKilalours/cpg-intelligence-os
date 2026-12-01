@@ -130,7 +130,9 @@ def decide(r1: dict, r2: dict, r3: dict | None = None, printed_labels: set[str] 
     for f in nz.FIELD_TYPES:
         a, b = r1.get(f), r2.get(f)
         c = r3.get(f) if r3 is not None else None
-        cands = {k: v for k, v in (("rules", a), ("local_model", b), ("claude", c)) if v is not None}
+        # "hosted_model", not a vendor name (CLAUDE.md): this dict is stored as field_decision.candidates
+        # and returned by the API verbatim.
+        cands = {k: v for k, v in (("rules", a), ("local_model", b), ("hosted_model", c)) if v is not None}
         if a is not None and a == b:
             out.append(Decision(f, a, "accepted", "two readers agree", cands))
         elif not cands and isinstance(seen, dict) and f in seen and nz.FIELD_TYPES[f] in UNREADABLE_BY_OCR_KINDS:
