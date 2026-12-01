@@ -4,6 +4,8 @@ from the same request path; these cases are mirrored in web/lib/snapshot.test.ts
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 spec = importlib.util.spec_from_file_location("public_snapshot", Path(__file__).resolve().parents[1] / "scripts" / "public_snapshot.py")
 snap = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(snap)
@@ -29,6 +31,23 @@ def test_importing_the_recorder_does_not_switch_the_process_to_read_only():
     # Regression: the flag was set at import, so collecting this test file made every later write test get 403.
     import os
     assert os.environ.get("CPGOS_READ_ONLY") != "1"
+
+
+def test_no_vendor_name_in_any_recorded_snapshot_file():
+    """The public copy must read 'hosted model', never a vendor name (CLAUDE.md: no Claude/Anthropic/
+    OpenAI in anything public-facing). Scans every file the recorder actually wrote, not just the code
+    that writes them -- a stale, already-committed snapshot would otherwise slip through."""
+    root = Path(__file__).resolve().parents[1] / "public-snapshot" / "snap"
+    if not root.is_dir():
+        pytest.skip("no public-snapshot/snap yet; run make public-snapshot")
+    banned = ("claude", "anthropic", "openai")
+    offenders = []
+    for p in root.rglob("*.json"):
+        text = p.read_text(errors="ignore").lower()
+        hit = next((b for b in banned if b in text), None)
+        if hit:
+            offenders.append(f"{p.relative_to(root)}: {hit!r}")
+    assert not offenders, f"vendor name(s) found in the public snapshot:\n" + "\n".join(offenders[:20])
 
 
 def test_list_sizes_are_within_the_api_caps():

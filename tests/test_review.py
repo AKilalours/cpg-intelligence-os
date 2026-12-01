@@ -130,8 +130,8 @@ def test_document_view_lists_each_readers_value_and_box(conn, doc):
         conn.execute("""INSERT INTO field_extraction (source_document_id, extractor, extractor_version, field_name, value, bbox, path)
                         VALUES (%s, %s, %s, 'total', %s, %s, 'test')""", (doc, extractor, ver, val, Jsonb(box) if box else None))
     r = {(x["reader"], x["field"]): x for x in review.document_view(conn, doc)["readings"]}
-    assert set(r) == {("rules", "total"), ("local_model", "total"), ("claude", "total")}
-    assert r[("claude", "total")]["value"] == "743.33" and r[("rules", "total")]["bbox"] == [0.1, 0.2, 0.3, 0.25]
+    assert set(r) == {("rules", "total"), ("local_model", "total"), ("hosted_model", "total")}
+    assert r[("hosted_model", "total")]["value"] == "743.33" and r[("rules", "total")]["bbox"] == [0.1, 0.2, 0.3, 0.25]
 
 
 def test_queue_boxes_say_where_the_work_is():

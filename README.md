@@ -29,11 +29,12 @@
 | Payments matched | **88.2%** automatically, **0 wrong** | the rest ranked by money at risk |
 | Deduction agent | **1** valid claim disputed in error | rules engine: **24** (p = 2e-6) |
 | Evidence retrieval | **57.9%** top-5 hit rate finding a damaged reference's real invoice | exact-match join alone: **0%** |
-| Invoice-collision fix | false disputes of valid claims: **3.8%**, down from 5.5% | same claims, 8 worlds (p = 0.0002) |
-| Model-chosen agent loop | **not shipped**: false disputes 5.1% vs today's playbook's 0% | same unseen claims, 2 worlds |
+| Invoice-collision fix | false disputes of valid claims: **3.8%**, down from 5.5% | same claims, 8 held-out simulated ledgers (p = 0.0002) |
+| Model-chosen agent loop | **not shipped**: false disputes 5.1% vs today's playbook's 0% | same unseen claims, 2 held-out simulated ledgers |
 | Entity reconciliation | **100%** precision matching retailer/distributor names | **98.8%** precision matching product codes (exact match: 0 of 3) |
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
+| ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Lost sales | **50.9%** of test stock-out value found | 0.7% of real weeks flagged |
 | Promotion lift model | **not shipped**: lost to a no-lift baseline | break-even evidence shown instead |
 
@@ -61,7 +62,7 @@ CORD documents (CC BY 4.0); finance records are simulated on those sales. Not af
 |---|---|---|
 | 1 | Data foundation and product shell | **Done**, verified on full real M5 |
 | 2 | Document AI and reconciliation | **Done**: FATURA invoices, CORD receipts, cash matching, deduction validation |
-| 3 | Agentic investigation | **Done**: investigator scored on unseen worlds; case screen; number-checked letters |
+| 3 | Agentic investigation | **Done**: investigator scored on held-out simulated ledgers; case screen; number-checked letters |
 | 4 | Evaluation and production controls | **Done**: error budget enforced by the database, drift alarms, regression gate, CI |
 | 5 | Forecasting and promotion analytics | **Done**: LightGBM vs classical baselines, intervals, promotion evidence, lost sales |
 | 6 | Product polish and technical proof | **Done**: Impact page; free public showcase on GitHub Pages |
@@ -126,7 +127,7 @@ in [`docs/decisions.md`](docs/decisions.md) (entries 14, 16, 17, 20).
 
 ## Phase 2a results: reconciliation (measured)
 
-On a financial world generated on real M5 sales and published KeHE terms
+On a simulated ledger generated on real M5 sales and published KeHE terms
 (1,040 invoices, 984 cash lines, 312 deductions; answer key hidden from the
 engines by a database role). Details and caveats:
 [`docs/phase2a_reconciliation.md`](docs/phase2a_reconciliation.md).
@@ -140,24 +141,24 @@ engines by a database role). Details and caveats:
 | Valid claims disputed | 2 of 121 (calendar gaps the Phase 3 agent will read past) | |
 | Recovered at 1 review a week | **$3,408.41 (all that unlimited reviews recover)** | $2,542.13 largest first, $214.14 oldest first |
 
-World generator 1.2 adds the two remittance patterns fix 5 handles: invoices paid net of a claim on the
+Ledger generator 1.2 adds the two remittance patterns fix 5 handles: invoices paid net of a claim on the
 same line, and claims taken twice. Scored in a side database (`make world-sidecar`) with the same
 imperfect evidence as above, so the numbers compare like for like:
 
-| World 1.2 | This engine | Baseline |
+| Ledger 1.2 | This engine | Baseline |
 |---|---|---|
 | Short-pays explained on the remittance line | **33 of 33 posted automatically and right**, 0 wrong | |
 | Wrong automatic cash postings | **0 of 861** | 10 of 868 |
 | Cash dollars posted correctly with no person | **89.3%** | 87.0% |
 | Held for a person because another open invoice has the same amount | 9 lines | |
 | Duplicate claims (double-dips) rejected | **4 of 4**; each now lists the claim it repeats (decision 74; re-measure with `make real-run`) | |
-| Valid claims disputed (report region) | 2 of 121, as in world 1.1 | |
+| Valid claims disputed (report region) | 2 of 121, as in ledger 1.1 | |
 
 The deduction checker is scored on deliberately imperfect evidence (missing
 POS weeks, unscanned receipts, calendar typos), tuned on California stores
 and reported on Texas and Wisconsin. The damage is an overlay decided by
 business keys, so every machine gets the same damage and the same score
-(world and damage fingerprints are printed to prove it).
+(ledger and damage fingerprints are printed to prove it).
 
 ```bash
 make finance-world   # once per database, after make load-m5 (~20 s)
@@ -180,10 +181,10 @@ Designed on California; scored once on Texas and Wisconsin (report 28, investiga
 | Claims left undecided | 13 named document requests (12 of those claims were valid) | 10 "needs evidence" |
 | Cost | 1 real over-claim asked about instead of disputed (a slower dispute, not a lost one) | |
 
-**Eight more fresh worlds** (report 37, `make agent-seeds`): the same frozen agent and engine on 8
-worlds neither had seen, 2,946 claims, compared claim by claim.
+**Eight more held-out simulated ledgers** (report 37, `make agent-seeds`): the same frozen agent and engine on 8
+simulated ledgers neither had seen, 2,946 claims, compared claim by claim.
 
-| 8 fresh worlds, 2,946 claims | Agent | Engine alone |
+| 8 held-out simulated ledgers, 2,946 claims | Agent | Engine alone |
 |---|---|---|
 | Valid claims disputed | **1 of 807** (0.12%, 95% CI 0.02 to 0.7%) | 24 of 833 (2.9%, 1.9 to 4.25%) |
 | Invalid claims approved | 1 of 1,890 | 1 of 1,869 (the same claim) |
@@ -193,7 +194,7 @@ worlds neither had seen, 2,946 claims, compared claim by claim.
 
 All 24 engine false disputes became document requests, none an acceptance. The one claim both
 approved and the agent's one false dispute are explained in decision 92; neither was tuned on, since
-these worlds are now spent.
+these simulated ledgers are now spent.
 
 **Dispute and request letters** are drafted by a local model (qwen2.5-VL 7B through Ollama, no per-call
 cost) and used only if two deterministic checks pass: every number and date must trace to the case,
@@ -257,7 +258,7 @@ found; a corrupted reference occasionally landed on a different real invoice by 
 engine computed a dispute's support from the wrong invoice. A consistency check (store, SKU, timing,
 amount) now runs before anything is computed from a match. Shipped.
 
-| 8 fresh worlds, 2,944 claims | Today's exact match | With the consistency check |
+| 8 held-out simulated ledgers, 2,944 claims | Today's exact match | With the consistency check |
 |---|---|---|
 | False disputes (valid claims disputed) | 40/730 = 5.5% | **27/712 = 3.8%** |
 | False approvals (invalid claims accepted) | 7/1,598 = 0.4% | 7/1,598 = 0.4%, unchanged |
@@ -269,7 +270,7 @@ favored the check, none favored today's engine. See decision 126.
 playbook, a local model (`llama3.1:8b` through Ollama) picks which tool to call next, claim by claim,
 under the same read-only guardrails and the same rule that a model never supplies a dollar figure.
 
-| 2 fresh worlds, 349 claims not already valid | Today's playbook | Model-chosen loop |
+| 2 held-out simulated ledgers, 349 claims not already valid | Today's playbook | Model-chosen loop |
 |---|---|---|
 | False disputes, of that method's own disputes | 0/176 = 0% | **4/78 = 5.1%**, worse |
 | False approvals, of that method's own accepts | 0/6 | 0/6, tied |
@@ -280,7 +281,7 @@ that an overclaim past a promotion's recorded end is still valid if the shelf pr
 after it, and the model did not reliably make that two-hop inference from generic tool summaries. **Not
 shipped**: `investigate()`'s default stays the fixed playbook. See decision 127.
 
-**Entity reconciliation.** This project's own finance world has exactly one retailer and one
+**Entity reconciliation.** This project's own simulated ledger has exactly one retailer and one
 distributor, so a disclosed, deterministic set of name and code variants (a typo, a legal suffix added
 or dropped, a swapped word order, a transposed character) was built against a small directory of real,
 publicly known retailer and distributor names and the real M5 product codes already in the database.
@@ -314,22 +315,22 @@ reviews). Open lanes still send 1 in 5 to a person; a wrong posting a person rev
 engine version starts from zero. **Postgres enforces it** (migration 0021): the engine cannot post around
 the gate, see which lines will be checked, or change the policy, and every policy change is audited.
 
-The spot-check rate was chosen on the main world by a rule written before any result (decision 94), then
-scored once on 8 worlds built for it (report 40). Each scenario is replayed 200 times with its own sample
+The spot-check rate was chosen on the main simulated ledger by a rule written before any result (decision 94), then
+scored once on 8 held-out simulated ledgers built for it (report 40). Each scenario is replayed 200 times with its own sample
 and fault, because one replay is one roll of the dice. The reviewer is modelled as perfect.
 
-| 8 unseen worlds, 7,019 lines the engine would post | Wrong postings, no gate | With the gate, typical (bad roll) |
+| 8 held-out simulated ledgers, 7,019 lines the engine would post | Wrong postings, no gate | With the gate, typical (bad roll) |
 |---|---|---|
 | Healthy history | 0 | **0** (0) |
 | A silent fault: 5% of the busiest lane turns wrong | 126 | **30** (49) |
 | A silent fault: 20% turns wrong | 503 | **38** (56) |
 | A bad release: new version, 10% wrong | 252 | **0** (0) |
 
-The cost is real. With no gate, 89.5% of dollars post with no person on the main world (and nothing checks that). With the gate,
-44.7% do on healthy history across the unseen worlds (49.4% on the main world), because each lane must first earn its 299 clean reviews: over a two-year
-world, most of the human work is that earning, not the spot checks (on the main world, raising the spot
+The cost is real. With no gate, 89.5% of dollars post with no person on the main simulated ledger (and nothing checks that). With the gate,
+44.7% do on healthy history across the held-out simulated ledgers (49.4% on the main simulated ledger), because each lane must first earn its 299 clean reviews: over a two-year
+ledger, most of the human work is that earning, not the spot checks (on the main simulated ledger, raising the spot
 check from 1% to 20% added about 100 reviews out of 868 lines). Two of the three lanes (explained short-pays,
-one-keystroke typos) never see 299 lines in a world this size, so they stay fully checked; the evidence says
+one-keystroke typos) never see 299 lines in a ledger this size, so they stay fully checked; the evidence says
 nothing about them yet, and the gate acts accordingly. A quiet 5% fault is still caught slowly at this
 volume (all faulty lanes closed in 133 of 200 rolls, a median 71 lines after it starts): detection speed is
 set by how many lines get checked, so at a real client's hundreds of lines a day the same fault closes the
@@ -346,26 +347,26 @@ would-be automatic posting to a person until someone clears it, with their name 
 the baseline then restarts after the change they accepted. The monitor role cannot clear alarms, post cash
 or change policy.
 
-Chosen on 8 development worlds by a rule written in advance (report 46), then scored once on 8 unseen worlds
+Chosen on 8 development simulated ledgers by a rule written in advance (report 46), then scored once on 8 held-out simulated ledgers
 (report 47). Each change was injected into the raw inputs and the real engine rerun on them, 80 rolls each.
 
-| 8 unseen worlds | Result |
+| 8 held-out simulated ledgers | Result |
 |---|---|
-| False alarms on healthy history | **0** cash and **0** claims in about 9 world-years each; 2 on prices in 25 |
+| False alarms on healthy history | **0** cash and **0** claims in about 9 ledger-years each; 2 on prices in 25 |
 | Payer switches a quarter of lines to PO numbers | 80 of 80 caught, median 14 days (28 lines) |
 | A wave of short-pays | 80 of 80, 21 days |
 | Partial payments on 30% of lines | 77 of 80, 35 days |
 | Half the reasons in wordings never seen | 76 of 80, 48 days |
 | A price war on 30% of items | 80 of 80, at the first weekly check |
 
-It passes its bar (95% caught within 120 days, at most one false alarm per stream per world-year) with two
+It passes its bar (95% caught within 120 days, at most one false alarm per stream per ledger-year) with two
 changes at the edge (96% and 95%). It took four designs, and the first three are in the record: 1.0 alarmed in
-one healthy cash week in four on unseen worlds; 1.1 rested on a wrong diagnosis and was no better; 1.2 fixed
+one healthy cash week in four on held-out simulated ledgers; 1.1 rested on a wrong diagnosis and was no better; 1.2 fixed
 the statistics (each value now tested exactly, the baseline treated as a sample) but missed the detection bar
-on development worlds, so the scoring command refused to run. What changed in 1.3, all on development worlds:
+on development simulated ledgers, so the scoring command refused to run. What changed in 1.3, all on development simulated ledgers:
 signals that move with sales growth and promotion seasons (payment size, reason mix) moved to anomaly
 detection, and the reference format kept its prefix, because invoice and PO numbers had looked identical. The
-price false alarms come from the same real M5 weeks in every world, so they are not independent, and the cash
+price false alarms come from the same real M5 weeks in every simulated ledger, so they are not independent, and the cash
 and claim streams are generated and steadier than a real customer's: production will see more. See decisions
 97 to 102.
 

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DocumentView, FieldDecision, Reading } from "@/lib/types";
 import { ReviewForm } from "./ReviewForm";
 
-const READER: Record<string, string> = { rules: "OCR", local_model: "On-premises vision model", claude: "Hosted vision model" };
+const READER: Record<string, string> = { rules: "OCR", local_model: "On-premises vision model", hosted_model: "Hosted vision model" };
 const label = (f: string) => f.replace(/_/g, " ");
 type Box = [number, number, number, number];
 
@@ -182,7 +182,7 @@ function Pill({ f }: { f: FieldDecision }) {
   return <span className="rounded-full bg-tag px-2.5 py-0.5 text-xs font-bold">Check</span>;
 }
 
-const READER_TONE: Record<string, string> = { rules: "border-paper", local_model: "border-sky", claude: "border-tag" };
+const READER_TONE: Record<string, string> = { rules: "border-paper", local_model: "border-sky", hosted_model: "border-tag" };
 
 function pad(b: Box, m: number): Box {
   return [Math.max(0, b[0] - m), Math.max(0, b[1] - m), Math.min(1, b[2] + m), Math.min(1, b[3] + m)];
