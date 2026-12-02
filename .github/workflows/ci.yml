@@ -2,6 +2,8 @@ name: ci
 
 on:
   push:
+    branches: [main]      # pushing to a branch with an open PR already triggers pull_request below; without
+                          # this, every such push ran CI twice (found: docs/decisions.md 131)
   pull_request:
   schedule:
     - cron: "17 9 * * 1"   # weekly: catch breaking dependency releases early

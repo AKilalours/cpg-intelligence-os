@@ -1842,3 +1842,63 @@ Open, for whoever picks this up next: redo `expected_forecast` with a demand-cla
 or SBA for intermittent series, the same split `cpgos/forecast/metrics.py::demand_class` already makes)
 instead of SES uniformly, and score it once, on a fresh seed range never used here (not 901-908) --
 decision 1's own rule applies to a whole new PR the same way it applies to this one.
+
+## 131. Root-causing a flaky test, not rerunning it until green
+
+`tests/test_cases.py::test_model_letters_are_used_only_when_every_number_traces` asserts a model-drafted
+letter's unsupported numbers are exactly `{"30", "99.99"}` -- a `FakeModel` invents a fee ("$99.99...
+within 30 days") on every third case, and nothing else should ever go unsourced. It failed intermittently
+in CI (always the same shape: "30" missing from the set, as if it had traced to something real) and once
+locally, always passing again on a rerun. Rerunning until green was refused; the actual mechanism is below.
+
+**Reproduced.** `cases.queue()`'s ordering, and so which case lands on the model's every-third-case slot,
+depends on `world_clock.as_of_date` (via `window_open`). The fixture's own `build_world()` already inserts
+a fixed `as_of` (the sales fixture's last week + 6 days) before the test ever runs -- not an unpinned
+`current_date()` fallback, the first hypothesis checked and ruled out for this specific fixture. Overriding
+`as_of` directly (never something the unmodified test does; done here only to explore what a shifted queue
+order would expose) reproduced the exact failure on the first value tried: at `as_of = 2025-10-27`, claim
+R-0000075 landed on the invented-fee slot, and its own `calculation.inputs.deduction_id` happened to be
+`30` -- the same number the fake model invented.
+
+**The actual cause**: `letter.verify()`'s number-tracing allowlist is built from `json.dumps` of the
+claim, facts, and calculations passed to it. `letter.py`'s own `_IDS` regex already strips *formatted*
+record ids found in free text (`R-0000075`, `NP1048109`, `CA_1`) before counting numbers -- its own
+docstring says "ids are ids" -- but it only matches prefixed, textual patterns. A bare internal integer
+key like `"deduction_id": 30` inside a `calculations` dict looks identical to a real fact once dumped to
+JSON, and was never stripped. Any case whose own internal id (`deduction_id`, `calculation_id`, `sku_id`,
+`store_id`, every surrogate key `engine_evidence`/`inputs` carries) happens to equal a number in the
+letter -- invented or genuine -- gets that number silently "verified," a real gap in a safety check whose
+whole job is catching an invented number, not only a test artifact of this one fixture.
+
+**Fixed the cause**: `cpgos/agent/letter.py` (`LETTER_VERSION` 1.5.0 to 1.6.0) adds `_drop_internal_ids`,
+which recursively removes any dict key ending in `_id` from the sources before they are dumped to JSON
+and scanned for numbers -- a general rule, not a hand-listed set of field names, so a new surrogate key
+added later is covered automatically. `tests/test_letter.py` gets two regression tests built directly from
+the reproduction (a `calculation_id`/`deduction_id`/`sku_id`/`store_id` of 30 beside a model-invented "30
+days"); both fail against the pre-fix code for the exact reason found (verified by stashing the fix and
+re-running them) and pass against the fix.
+
+**Also checked and not the cause**: case ordering itself. `queue()`'s SQL has an explicit `ORDER BY
+c.case_id`, every `DISTINCT ON` in `_LATEST` orders its partition by a unique serial id, and
+`investigate()`/`save()` process and insert claims in a fixed `ORDER BY 1` (deduction_id) order -- no
+missing `ORDER BY` was found, and 15 local runs with hash randomization varied (`PYTHONHASHSEED=random`)
+never reproduced a failure, consistent with this fixture's seed-7 world simply not containing a
+collision today. The fixture's `FakeModel` was still changed to invent a number and day count
+(`$654,321.99`, `7,654 days`) far outside any plausible claim amount, day count, or row id in a
+fixture this small, as a second, independent layer against the same class of coincidence -- defense in
+depth, not the fix.
+
+**What likely made this environment-sensitive**: every CI failure observed was on `backend-latest-deps`
+(unpinned dependency versions) or a long-lived local `.venv` that had drifted from `requirements.lock`
+over months of ad-hoc installs in this same session -- never the pinned `backend (3.10)`/`backend (3.12)`
+jobs. A version difference in a query-execution or world-generation dependency shifting exactly which
+claim lands on the colliding slot is the most likely trigger; it was not pinned down precisely, and is not
+needed to be: the fix removes the underlying defect regardless of which dependency version exposes it.
+
+**Why two CI workflow runs fired on the same commit, and the fix**: `.github/workflows/ci.yml`'s
+`on:` block had `push:` and `pull_request:` both unfiltered. Pushing a commit to a branch with an open
+pull request fires both -- `push` for the commit itself, `pull_request` for the PR's "synchronize" event
+-- running the identical workflow twice, which is also why two sets of checks (sometimes one green, one
+red, for what GitHub's UI shows as "the same commit") have appeared on every PR in this log. `push` is now
+restricted to `branches: [main]`, so a feature-branch push triggers only `pull_request`, and a direct push
+to `main` (after a squash-merge) still runs CI once, as a post-merge sanity check.

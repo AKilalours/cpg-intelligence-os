@@ -125,3 +125,25 @@ def test_template_and_model_share_one_true_deadline_sentence():
     assert s in L.draft(claim, req, [], "N", "K", as_of="2016-05-22")["text"]
     good = f"Claim R-0000268: we need the promotion agreement. {s}"
     assert L.draft(claim, req, [], "N", "K", as_of="2016-05-22", model=lambda **kw: good)["source"] == "model"
+
+
+# ---------- letter 1.6: a bare internal id is never a source (docs/decisions.md 131) ----------
+
+def test_a_calculation_id_that_happens_to_equal_the_invented_number_is_not_a_source():
+    # Found via a flaky test: whichever case landed on the model's "invent a number" slot sometimes had an
+    # internal id (deduction_id, calculation_id, sku_id, store_id...) that coincidentally equalled the
+    # invented number, and the old check wrongly treated the id as the number's source.
+    calc = [{"calculation_id": 30, "inputs": {"amount": "412.50", "supported": "0.00", "deduction_id": 30,
+                                              "sku_id": 30, "store_id": 30}, "result": "412.50"}]
+
+    def model(**kw):
+        return "We dispute claim R-0000268. Please also pay a $99.99 handling fee within 30 days."
+
+    out = L.draft(CLAIM, DISPUTE, calc, "N", "K", model=model)
+    assert out["source"] == "template"
+    assert set(out["model_rejected"]["unsupported_numbers"]) == {"30", "99.99"}
+
+
+def test_allowed_numbers_ignores_internal_ids_but_keeps_real_facts():
+    sources = ({"calculation_id": 30, "deduction_id": 30}, {"amount": "412.50"})
+    assert L.allowed_numbers(*sources) == {"412.50"}

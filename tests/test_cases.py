@@ -13,6 +13,11 @@ from tests.test_agent_investigate import _world
 
 @pytest.fixture
 def investigated(conn):
+    # "Today" (world_clock.as_of_date, which cases.queue()'s window_open-first ordering reads) is not an
+    # unpinned current_date() fallback here: build_world() always inserts a fixed as_of (the fixture's own
+    # last sales week + 6 days) before this fixture returns, so the queue order is already deterministic.
+    # Checked as part of docs/decisions.md 131's root-cause work: that hypothesis did not apply to this
+    # fixture; the real nondeterminism was elsewhere (see FakeModel below).
     _world(conn, damage={"p_promo_missing": 0.5, "p_receipt_missing": 0.3}, p_promo_overclaim=0.5)
     inv.save(conn, inv.investigate(conn))
     return conn
@@ -107,14 +112,17 @@ class FakeModel:
         facts = json.loads(req.prompt.split("Facts (JSON):\n", 1)[1])
         text = f"Dear {facts['to']}, about claim {facts['claim']} ({facts['claim_amount']}): {facts['decision']}."
         if self.n % 3 == 0:
-            text += " Please also pay a $99.99 handling fee within 30 days."
+            # Deliberately far outside any plausible claim amount, day count, or row id in this fixture
+            # (a handful of claims, a few dozen rows) -- not just the one shape of collision found and
+            # fixed in decision 131 (a bare internal id equal to the invented number), but any coincidence.
+            text += " Please also pay a $654,321.99 handling fee within 7,654 days."
         return SimpleNamespace(text=text)
 
 
 def test_model_letters_are_used_only_when_every_number_traces(investigated):
     out = cases.write_letters(investigated, FakeModel(), progress=lambda m: None)
     assert out["letters"] > 0 and out["rejected"] == out["letters"] // 3 and out["passed_all_checks"] == out["letters"] - out["rejected"]
-    assert all(set(e["problems"]) == {"30", "99.99"} for e in out["examples"])
+    assert all(set(e["problems"]) == {"7654", "654321.99"} for e in out["examples"])
     q = [r for r in cases.queue(investigated) if r["agent_action"] in ("dispute", "request")]
     sources = {cases.detail(investigated, r["case_id"])["letter"]["source"] for r in q}
     assert sources == {"model", "template"}                    # good drafts used, invented ones fell back

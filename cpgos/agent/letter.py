@@ -13,7 +13,10 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 
-LETTER_VERSION = "letter-1.5.0"   # 1.4: deadline truthful. 1.5: one deadline sentence for all letters; no instruction echoes
+LETTER_VERSION = "letter-1.6.0"   # 1.4: deadline truthful. 1.5: one deadline sentence for all letters; no instruction
+# echoes. 1.6: an internal id (deduction_id, calculation_id, sku_id, store_id...) in a calculation's inputs is
+# plumbing, never a fact a letter can cite -- found when one coincidentally equalled a model's invented number
+# and the check wrongly treated it as sourced (docs/decisions.md 131).
 
 _MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"], 1)}
@@ -61,16 +64,31 @@ def numbers_in(text: str) -> set[str]:
     return {c for tok in _NUM.findall(t) if (c := _canon(tok)) is not None}
 
 
+def _drop_internal_ids(obj):
+    """A database surrogate key (deduction_id, calculation_id, sku_id, store_id, promotion_id, ...) is
+    plumbing, not a fact -- a retailer-facing letter never cites one, and a reviewer would never accept
+    "the system says 30" as a reason a $30 figure is real. _IDS only strips prefixed, formatted ids found
+    in free text ("R-0000075", "CA_1"); a bare integer like {"deduction_id": 30} looks identical to a real
+    fact once json.dumps'd, and was once wrongly treated as sourcing a model's invented "$30" (decision
+    131, found by a flaky test: whichever case's own internal id happened to equal the invented number)."""
+    if isinstance(obj, dict):
+        return {k: _drop_internal_ids(v) for k, v in obj.items() if not k.endswith("_id")}
+    if isinstance(obj, list):
+        return [_drop_internal_ids(v) for v in obj]
+    return obj
+
+
 def allowed_numbers(*sources) -> set[str]:
     """Every number that appears anywhere in the structured facts and calculations a letter may cite."""
-    return numbers_in(json.dumps(sources, default=str))
+    return numbers_in(json.dumps(_drop_internal_ids(list(sources)), default=str))
 
 
 def verify(letter: str, *sources) -> list[str]:
     """Numbers and dates in the letter with no source. Empty means every figure and date is traceable.
     1.2 skipped dates entirely, so an invented deadline in YYYY-MM-DD form would have passed, and a correct
-    date written as "September 26, 2016" was rejected as the numbers 26 and 2016 (local model, 2026-11-05)."""
-    src = json.dumps(sources, default=str)
+    date written as "September 26, 2016" was rejected as the numbers 26 and 2016 (local model, 2026-11-05).
+    1.6 stopped treating a bare internal id as a source (see _drop_internal_ids)."""
+    src = json.dumps(_drop_internal_ids(list(sources)), default=str)
     ok_numbers, ok_dates = numbers_in(src), dates_in(src)
     return sorted([n for n in numbers_in(letter) if n not in ok_numbers] +
                   [d for d in dates_in(letter) if d not in ok_dates])
