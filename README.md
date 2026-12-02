@@ -211,6 +211,11 @@ template letter is used and the case screen says why.
 Prompt 1.3 gives the model the one true deadline sentence to copy and rejects wording that echoes the
 instructions: **105 of 105** letters pass all three checks.
 
+Running live on the current ledger (`make letters-local`, model `ollama:qwen2.5vl:7b`, prompt 1.3.0,
+letter-1.6.0's number-trace check): **135 of 135** open dispute and request letters passed every check,
+none fell back to the template. The case screen shows which: "written by ollama:qwen2.5vl:7b" with every
+number checked, or a named reason and the template, for every case, live.
+
 **Reading deduction reasons** (addition 12). Free-text reasons decide which check runs; KeHE's IA code
 covers shortages, late fees, and price differences alike. Generated from industry vocabulary with
 abbreviations and keying errors; scored on phrase families no reader saw in training ("OTIF FINE" for a
