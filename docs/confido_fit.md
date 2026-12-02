@@ -37,9 +37,9 @@ New York with relocation.
 | Agentic workflows over fragmented systems, with eval harnesses and guardrails | Investigation agent with database-enforced roles (it cannot change a ledger value); hybrid BM25 + character n-gram fuzzy retrieval over promotion, POS, and invoice evidence, shipped as the production path when an exact key doesn't match (57.9% of damaged invoice references found vs. 0% by exact match, decisions 123-125); an invoice-consistency check that cut false disputes 5.5% to 3.8% on fresh held-out worlds (exact paired test, p = 0.0002, decision 126); a model-chosen tool loop built and scored on fresh worlds against the fixed playbook, and honestly not shipped because it disputed more valid claims, not fewer (decision 127); error budget and drift alarms | 9/10 | Give the model loop the one specific cross-reference decision 127 found it was missing, then re-score |
 | Forecasting thousands of intermittent series; classical and boosted; rolling-origin backtests | 30,490 real M5 series; SES, Croston, SBA, TSB, LightGBM, and AutoARIMA/AutoETS/AutoTheta (decision 128); 4 rolling origins; 4.4% lower WRMSSE than smoothing on test weeks scored once; calibrated 80% ranges (79.5%) | 9/10 | Prophet; hierarchy reconciliation |
 | Baselining, outlier and anomaly detection, entity reconciliation, heterogeneous ingestion | Lost-sales detector (negative binomial, 50.9% of test stock-out value at a 0.7% flag rate); drift monitors with exact tests; cash matching; four real datasets with contracts and quarantine; fuzzy entity reconciliation of retailer/distributor names and product codes, scored once on held-out variants (decision 129) | 9/10 | Wire the shipped matcher into a live field once one exists in this project's own pipeline |
-| Eval datasets, benchmarks and monitoring for systems without one right answer | Rules written before scoring, held-out data scored once, paired tests, CI, error budget enforced by the database; a model-chosen agent loop scored and correctly not shipped when it measured worse (decision 127) | 10/10 | Strongest part |
+| Eval datasets, benchmarks and monitoring for systems without one right answer | Rules written before scoring, held-out data scored once, paired tests, CI, error budget enforced by the database; a model-chosen agent loop scored and correctly not shipped when it measured worse (decision 127); a forecast-based inflated-claim flag scored and correctly not shipped, checked for a bug (not one) before accepting the loss (decision 130) | 10/10 | Strongest part |
 | Required: evaluation habits, leakage and train/serve skew | Leakage tests; one feature function for training and serving (tested) | 10/10 | |
-| Required: product sense, simpler wins | Smoothing kept where it wins; LoRA rejected (45.9% on unseen wording); promotion model not shipped because it lost to a no-lift baseline; a model-chosen agent loop not shipped because it disputed more valid claims (decision 127) | 10/10 | |
+| Required: product sense, simpler wins | Smoothing kept where it wins; LoRA rejected (45.9% on unseen wording); promotion model not shipped because it lost to a no-lift baseline; a model-chosen agent loop not shipped because it disputed more valid claims (decision 127); an expected-deductions flag not shipped because it wrongly flagged half of valid claims (decision 130) | 10/10 | |
 | Nice to have: RAG or retrieval in production | Hybrid BM25 + character n-gram fuzzy matching over promotion, POS, and invoice records, shipped as the production path for an invoice reference that doesn't match exactly, measured on a held-out reference-damage set (decisions 123-125) | 8/10 | Retrieval over literal contract and backup documents, not only structured records rendered as text |
 | Nice to have: startup pace | Shipped solo, with CI, a public copy, and a decision log past 120 entries | 8/10 | |
 
@@ -53,7 +53,10 @@ every one of them, by a margin whose confidence interval excludes zero, so what 
 honest result, not a claim. Entity reconciliation (decision 129) closes the fourth planned gap the same way:
 character n-gram matching of retailer/distributor names and product codes against a held-out variant set, with the
 one real limit stated plainly rather than hidden -- no method reaches 100% precision on product codes, because a
-single-digit typo of one real SKU can land on a different real SKU. For the Senior role the project shows the skills, but no project can supply the years
+single-digit typo of one real SKU can land on a different real SKU. An expected-deductions pre-flag (decision 130)
+was scored the same way and honestly lost -- checked for a bug before the loss was accepted, since the identical
+logic against the engine's own real-POS number scored well, pointing to the forecast itself, not the plumbing.
+For the Senior role the project shows the skills, but no project can supply the years
 of production experience the posting requires; present it as evidence of senior-level judgement and apply to
 both, leading with the Applied role.
 
@@ -67,10 +70,16 @@ company's stated roadmap.
    data: flag such runs, estimate the units lost from the forecaster, and score the detector on injected
    anomalies it never saw, then on the real flags by how often they match a price-and-stock pattern. Maps to the
    demand-planning module and to Founding Staff project 4.
-2. **Connected plan: expected deductions before they arrive.** From the promotion calendar and the forecast,
-   predict what each scan-back claim should be; a claim far above its expectation is pre-flagged. This is the
-   "forecast, trade spend and deductions agree" idea made concrete. Scored on the finance worlds (generated
-   claims on real M5 sales, labelled as such).
+2. **Connected plan: expected deductions before they arrive -- tried, and reported honestly as a loss.**
+   From the promotion calendar and a $0 local forecast, predict what each scan-back claim should be before
+   any POS data or the claim itself exists; flag a claim far above its expectation. Scored once against
+   today's engine on 776 claims across 8 held-out simulated ledgers: the flag's precision (10.8%) was far
+   worse than the engine's own false-dispute rate (0.7%), and it wrongly flagged almost half of genuinely
+   valid claims. Checked for a bug before accepting the loss -- the identical logic against the engine's own
+   real-POS number scores well (59% precision), ruling out a shared plumbing problem; the forecast itself
+   (SES, a plain local baseline with no promotion awareness) is the specific weak point, shown concretely on
+   real examples (decision 130). Not shipped; shown as a scored, honest negative on the Evaluation Lab page
+   only, not wired into any claim or Today-page UI.
 3. **Retrieval and a model-chosen agent loop for disputes -- tried, and reported honestly either way.**
    Evidence retrieval (hybrid BM25 + fuzzy matching over promotion, POS, and invoice records) is shipped as the
    production path when a key doesn't match exactly, and measured: 57.9% of damaged invoice references found

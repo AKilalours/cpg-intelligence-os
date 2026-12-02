@@ -25,13 +25,19 @@ with the uncertainty shown. Where a model lost, it was not shipped, and the page
 | Matches a messy retailer/distributor name to its canonical record | **100%** precision, **64.6%** auto-matched, rest sent to a person | Exact match: 0% auto-matched; embeddings: same accuracy, more review load |
 | Matches a messy product code to its canonical SKU | **98.8%** precision, **53.8%** auto-matched | Exact match: confidently wrong on 3 of 3 it accepted (digit collisions) |
 
-**Three honest negatives, kept on purpose:**
+**Four honest negatives, kept on purpose:**
 - Predicting promotion lift: on 167 real price cuts the ML model's error (1.035) was worse than assuming no lift
   (0.986). The Promotions page shows break-even arithmetic and real evidence instead of a prediction.
 - Fine-tuning a 0.5B model with LoRA: 99.8% on seen wording, 45.9% on unseen wording. Not shipped.
 - A local model choosing its own next tool instead of today's fixed playbook: wrongly disputed valid claims
   5.1% of the time against 0% for the fixed playbook, same unseen claims, 2 held-out simulated ledgers. Not shipped; the
   fixed playbook stays the default.
+- A forecast-based flag for inflated scan-back claims, checked before the promotion's own POS data exists:
+  10.8% precision against the engine's own 0.7% false-dispute rate, wrongly flagging 47.9% of genuinely valid
+  claims, on 776 claims across 8 held-out simulated ledgers. Checked for a bug first -- the identical logic
+  against real POS instead of the forecast scored 59% precision, so the join and the margin were sound; the
+  forecast itself (a plain local baseline with no promotion awareness) was the problem. Not shipped; shown
+  on the Evaluation Lab page as a scored negative, not wired into any claim or Today-page UI.
 
 **What a brand gets out of it (Impact page):** a $50M brand loses $125K to $750K a year to invalid deductions at
 Inmar's published rates, $250K to $1M at HighRadius's. The calculator shows the arithmetic and links the sources;
@@ -41,5 +47,6 @@ it claims no recovered dollars.
 LightGBM, local models through Ollama, a paid-model budget cap, 560+ tests in CI, a free public showcase published
 by GitHub Actions. Every design choice and its evidence: [docs/decisions.md](decisions.md).
 
-**Next:** expected deductions from the promotion plan and forecast, so an inflated claim is flagged before it is
-paid.
+**Next:** a demand-class-aware forecast (Croston or SBA for intermittent series, the same split the shipped
+forecaster already makes) in place of the plain local baseline that lost decision 130, scored once on a fresh
+seed range never used here.

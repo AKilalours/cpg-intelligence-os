@@ -32,6 +32,7 @@
 | Invoice-collision fix | false disputes of valid claims: **3.8%**, down from 5.5% | same claims, 8 held-out simulated ledgers (p = 0.0002) |
 | Model-chosen agent loop | **not shipped**: false disputes 5.1% vs today's playbook's 0% | same unseen claims, 2 held-out simulated ledgers |
 | Entity reconciliation | **100%** precision matching retailer/distributor names | **98.8%** precision matching product codes (exact match: 0 of 3) |
+| Expected deductions from the plan | **not shipped**: 10.8% flag precision vs the engine's own 0.7% | 47.9% of valid claims wrongly flagged, checked for a bug first (not one) |
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
@@ -304,6 +305,30 @@ precision on codes; that limit is reported, not threshold-tuned away. Shown on t
 with example "matched to" chips. Not yet wired into a live field: the one candidate in this project's
 own pipeline, FATURA's extracted seller/buyer names, is unrelated template data, not a real retailer or
 distributor name. See decision 129.
+
+**Expected deductions from the plan -- tried, and honestly not shipped.** For each scan-back claim with a
+real promotion on file, a $0 local forecast (SES, no training) estimates what the claim should be from
+the promotion's terms, before any POS data or the claim itself exists; a claim far above the estimate is
+flagged. Scored once against today's engine, unchanged, on 776 claims across 8 held-out simulated ledgers.
+
+| 8 held-out simulated ledgers, 776 claims | Forecast-based flag |
+|---|---|
+| Precision | **10.8%** (40/372) |
+| Recall | 48.2% (40/83) |
+| Valid claims wrongly flagged | **47.9%** (332/693) |
+| Engine's own false-dispute rate, for comparison | 0.7% (5/693) |
+
+Fails the pre-written criterion outright -- 15 times worse than the engine's own false-dispute rate, not
+merely not-better. Checked for a bug before accepting the loss: the identical flag logic against the
+engine's own real-POS number instead (descriptive only, not part of the ship decision) scores 59%
+precision and 55% recall from the exact same join and margin code, ruling out a shared plumbing problem.
+Reading the actual false positives traced it to a specific, understood cause: several of the flagged
+items have a run of zero-sale weeks right before the promotion starts, and the forecast's level decays
+toward that zero and never recovers, so almost any real claim clears the margin -- SES is simply the
+wrong local baseline for an intermittent-demand item, the same distinction this project's own Croston/SBA/
+TSB family exists for (decision 103). **Not shipped**; shown on the Evaluation Lab page as a scored,
+honest negative, with no "expected vs. claimed" bar and no "inflated before paid" card, since neither was
+earned. See decision 130.
 
 ## Phase 4 so far: automatic posting only where it is earned (measured)
 

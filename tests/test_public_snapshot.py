@@ -33,6 +33,23 @@ def test_importing_the_recorder_does_not_switch_the_process_to_read_only():
     assert os.environ.get("CPGOS_READ_ONLY") != "1"
 
 
+def test_every_evaluation_kind_a_page_fetches_is_recorded():
+    """Regression: the public snapshot script missed kind=entities (decision 129) and kind=expected_seeds
+    (decision 130) the first time each was added -- the page's own fetch list and the recorder's are two
+    separate places that must agree, and nothing enforced it. Every "?kind=..." any page under web/app
+    fetches from /api/evaluation/latest must appear in scripts/public_snapshot.py's own recorded paths,
+    or the public copy silently shows nothing for it."""
+    import re
+    root = Path(__file__).resolve().parents[1]
+    script_text = (root / "scripts" / "public_snapshot.py").read_text()
+    kinds_wanted = set()
+    for tsx in (root / "web" / "app").rglob("*.tsx"):
+        kinds_wanted |= set(re.findall(r"evaluation/latest\?kind=([a-z0-9_]+)", tsx.read_text()))
+    assert kinds_wanted, "no page fetches /api/evaluation/latest -- this test's own regex is stale"
+    missing = [k for k in kinds_wanted if f"kind={k}" not in script_text]
+    assert not missing, f"public_snapshot.py never fetches kind={missing} even though a page does"
+
+
 def test_no_vendor_name_in_any_recorded_snapshot_file():
     """The public copy must read 'hosted model', never a vendor name (CLAUDE.md: no Claude/Anthropic/
     OpenAI in anything public-facing). Scans every file the recorder actually wrote, not just the code
