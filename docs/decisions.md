@@ -1776,16 +1776,24 @@ margin 0.30): 776 claims in scope (83 overclaim, 693 valid -- a base rate of inf
 
 | | Forecast-based flag (the rule above) |
 |---|---|
-| Precision | **10.75%** (40/372) [8.0%, 14.3%] |
-| Recall | 48.19% (40/83) [37.8%, 58.8%] |
 | Valid claims wrongly flagged | **47.91%** (332/693) [44.2%, 51.6%] |
-| Engine's own false-dispute rate, for comparison | 0.72% (5/693) [0.3%, 1.7%] |
+| Engine's own false-dispute rate, same 693 claims, for comparison | 0.72% (5/693) [0.3%, 1.7%] |
+| Precision | 10.75% (40/372) [8.0%, 14.3%] |
+| Base rate of inflated claims (83 of 776), for comparison | 10.70% [8.7%, 13.1%] |
+| Recall | 48.19% (40/83) [37.8%, 58.8%] |
 | Overclaims the engine alone would not have stopped | 13/83 (15.7%) |
 | Of those: dollars caught before payment / still missed | $18.93 / $17.45 (of $36.38 at stake) |
 
-**Fails the criterion written above outright**, the same way decision 127 did: precision is 15 times
-worse than the engine's own false-dispute rate, not merely not-better, and essentially one valid claim in
-two would be wrongly flagged. **Not shipped.**
+**Fails the criterion written above outright**, the same way decision 127 did -- but the criterion itself,
+as first written, compared two different measures without saying so: precision (40/372, a share of what
+the flag accepted) against the engine's own false-dispute rate (5/693, a share of the valid claims), not
+a ratio either number can honestly be divided into. The like-for-like reading is valid claims wrongly
+flagged (332/693 = 47.91%) against the engine's false-dispute rate (5/693 = 0.72%), both a share of the
+same 693 valid claims -- essentially one valid claim in two would be wrongly flagged, against fewer than
+one in a hundred today. On its own terms, precision is just as damning: 40/372 = 10.75% is statistically
+indistinguishable from the base rate of inflated claims in this sample (83/776 = 10.70%), meaning the flag
+accepts an inflated claim at almost exactly the rate blind guessing would -- no lift at all. **Fails under
+either reading. Not shipped.**
 
 **Before accepting that as the answer, the result was checked for a bug, not just a loss** (the same
 discipline decision 127 used: read the actual mistakes, not just the rate). First, a second, descriptive-

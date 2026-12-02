@@ -33,8 +33,9 @@ with the uncertainty shown. Where a model lost, it was not shipped, and the page
   5.1% of the time against 0% for the fixed playbook, same unseen claims, 2 held-out simulated ledgers. Not shipped; the
   fixed playbook stays the default.
 - A forecast-based flag for inflated scan-back claims, checked before the promotion's own POS data exists:
-  10.8% precision against the engine's own 0.7% false-dispute rate, wrongly flagging 47.9% of genuinely valid
-  claims, on 776 claims across 8 held-out simulated ledgers. Checked for a bug first -- the identical logic
+  wrongly flagged 47.9% of genuinely valid claims against the engine's own 0.7%, on 776 claims across 8
+  held-out simulated ledgers. Its precision (10.75%) is statistically the same as the base rate of inflated
+  claims in the sample (10.7%): no lift over guessing. Checked for a bug first -- the identical logic
   against real POS instead of the forecast scored 59% precision, so the join and the margin were sound; the
   forecast itself (a plain local baseline with no promotion awareness) was the problem. Not shipped; shown
   on the Evaluation Lab page as a scored negative, not wired into any claim or Today-page UI.
