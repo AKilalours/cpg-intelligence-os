@@ -159,7 +159,8 @@ def main() -> int:
 
     # Proof and evaluation
     for p in ["/api/evaluation/latest?kind=phase2a", "/api/ingestion-runs?limit=100", "/api/evaluation/routing-history",
-              "/api/evaluation/latest?kind=agent", "/api/evaluation/latest?kind=entities"]:
+              "/api/evaluation/latest?kind=agent", "/api/evaluation/latest?kind=entities",
+              "/api/evaluation/latest?kind=expected_seeds"]:
         g(p, required=False)
 
     imgs = sorted(int(p.stem) for p in (OUT / "snap" / "img").glob("*.jpg"))

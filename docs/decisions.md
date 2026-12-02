@@ -1712,3 +1712,125 @@ candidate, FATURA's `seller_name`/`buyer_name`, is itself fake/unrelated templat
 /fatura.py`, not a real retailer or distributor name -- there is no live field in this project's own pipeline yet
 that needs this); until then it is shown on the Evaluation Lab page as a scored, honest capability with example
 "matched to" chips, not yet load-bearing in any live decision.
+
+## 130. Expected deductions from the plan: the rule before the score
+
+Today's engine decides a scan-back claim reactively, from real POS units during the promo window
+(`cpgos/finance/deductions.py`'s `supported` -- allowance_per_unit times POS units already sold). That
+needs POS to be complete, which can lag; a gap sends the claim to a person as `scan_back_pos_incomplete`
+with no dollar estimate at all. This measures a second, independent estimate of what a claim *should* be,
+computed from the promotion's own terms and the brand's own forecaster (`cpgos/forecast`, shipped in Phase
+5) -- known the moment the promotion is on the calendar, before any POS data or the claim itself exists.
+This is the "connected plan" idea from `docs/confido_fit.md` 3.2, made concrete and measured, not assumed.
+
+**Two expectations per claim**, `cpgos/finance/expected.py`, for every scan-back claim with at least one
+real promotion on file (`scan_back_no_agreement`/`scan_back_missing_fields` claims have no terms to expect
+anything from, and are out of scope for this metric, same convention as decision 123's no-decisive-record
+claims):
+
+1. `expected_pos` = the engine's own `a.supported` -- real POS units times the allowance, nothing
+   recomputed. This is what today's engine already uses to decide; reported here only as the reference
+   point a reviewer can sanity-check the forecast estimate against, not as a new signal.
+2. `expected_forecast` = allowance_per_unit times forecast units, summed over the promo's weeks, where
+   the forecast is SES (`cpgos/forecast/models.py`, the same $0, no-training baseline family already
+   scored in decision 103) run on the real M5 history up to the week before the promotion starts, on the
+   cached series (`data/processed/forecast/m5_weekly.npz`) matched by the claim's own store and SKU. Not
+   the shipped LightGBM: retraining a global model per promotion origin is not affordable at this claim
+   volume, and SES needs no training at all, so is cheap to run on every claim with no cassette or
+   Ollama dependency. A promotion whose (store, SKU) pair is not in the cached M5 series (should not
+   happen; every claim's SKU and store trace to the same loader) gets no forecast estimate, not a zero.
+   Each claim's claimed allowance is checked against its own promotion's terms independently of other
+   claims against the same promotion -- duplicate-claim consumption (decision 1's "first claim uses up
+   the support") is a different problem the engine's own `scan_back_duplicate` rule already owns, and is
+   not re-solved here.
+
+**The flag**, checked only against `expected_forecast` (the new signal; `expected_pos` is not re-flagged
+since that is only the engine's own number restated): a claim is flagged "likely inflated" when
+`claimed > expected_forecast * (1 + margin)`. The margin is chosen on development simulated ledgers, before
+any held-out score, the same way decision 125's confidence bar was: wide enough that a forecaster's normal
+error does not flag a genuinely valid claim, narrow enough to still catch a real overclaim.
+
+**What "today's engine with no expectation check" means here:** the engine is not changed by this PR --
+`assess_all()` runs exactly as shipped, and its own verdict (dispute/accept/request) is the baseline
+detection rate for comparison. The forecast flag runs alongside it, never replacing it, and is scored on
+three things: precision and recall of the flag against ground truth (`eval.gt_deduction.reason =
+'overclaim'` vs `'valid'`, scan-back claims with a promotion on file only); dollars caught before payment
+-- specifically, invalid dollars (`amount - valid_amount`) on claims the engine itself would NOT have
+disputed (verdict `valid` or `needs_evidence`, i.e. money that is not already stopped) that the flag catches;
+and valid claims wrongly flagged (false positives against `reason = 'valid'`).
+
+**Scored once on held-out simulated ledgers never used while choosing the margin** (`make expected-seeds`,
+world seed 901+, evidence seed 9001+ -- a fresh range, none of 101+/2001+, 301+/3001+, 501+/5001+, or the
+main ledger's). Ships only if the flag's precision is no worse than the engine's own false-dispute rate
+(a wrong flag is exactly as costly as a wrong dispute: friction on a valid claim) and it catches real
+dollars on claims the engine alone would not have stopped; reported honestly either way, including if the
+sample of engine-missed overclaims is too small to say anything with confidence -- the Wilson interval on
+every rate here says so either way.
+
+**UI, if it ships:** on each scan-back case, an "expected vs. claimed" bar showing the dollar gap between
+`claimed` and `expected_forecast`; a card on the Today page, "inflated before paid," counting open claims
+currently flagged and the dollars at stake, not yet reconciled.
+
+**Scored once** (`make expected-seeds`, report 54, 8 fresh simulated ledgers, seeds 901-908/9001-9008,
+margin 0.30): 776 claims in scope (83 overclaim, 693 valid -- a base rate of inflated claims of 10.7%).
+
+| | Forecast-based flag (the rule above) |
+|---|---|
+| Precision | **10.75%** (40/372) [8.0%, 14.3%] |
+| Recall | 48.19% (40/83) [37.8%, 58.8%] |
+| Valid claims wrongly flagged | **47.91%** (332/693) [44.2%, 51.6%] |
+| Engine's own false-dispute rate, for comparison | 0.72% (5/693) [0.3%, 1.7%] |
+| Overclaims the engine alone would not have stopped | 13/83 (15.7%) |
+| Of those: dollars caught before payment / still missed | $18.93 / $17.45 (of $36.38 at stake) |
+
+**Fails the criterion written above outright**, the same way decision 127 did: precision is 15 times
+worse than the engine's own false-dispute rate, not merely not-better, and essentially one valid claim in
+two would be wrongly flagged. **Not shipped.**
+
+**Before accepting that as the answer, the result was checked for a bug, not just a loss** (the same
+discipline decision 127 used: read the actual mistakes, not just the rate). First, a second, descriptive-
+only computation: the identical flag logic (same join, same margin, same scoped claims) applied to
+`expected_pos` -- the engine's own real-POS number, already trusted elsewhere in this codebase --
+instead of `expected_forecast`. This is not a second rule (decision 130's own rule above was written
+against the forecast flag alone, before any of this was scored, and ship/no-ship is decided on that rule
+only) -- it exists purely to rule out a shared plumbing bug: precision 58.97% (46/78), recall 55.42%
+(46/83), valid claims wrongly flagged 4.62% (32/693). Sane numbers, from the exact same code path. The
+join, the margin arithmetic, and the scoring are not the problem.
+
+**Reading the actual false positives** (one held-out ledger, seed 901, regenerated once for inspection
+only -- never a second score): every one of the 42 false positives on that ledger shares the same shape.
+Four examples, store/SKU/period/claimed/`expected_forecast` (SES) vs `expected_pos` (real POS):
+
+| Store/SKU/period | Claimed | expected_forecast | expected_pos |
+|---|---|---|---|
+| CA_2 / FOODS_3_355 / 2015-08-24..10-18 | $12.84 | **$0.00** | $12.84 |
+| WI_3 / FOODS_3_788 / 2016-02-01..03-27 | $27.12 | **$0.00** | $24.96 |
+| CA_2 / FOODS_3_261 / 2016-02-15..04-10 | $25.50 | **$0.00** | $25.50 |
+| WI_2 / FOODS_3_422 / 2015-12-28..02-21 | $96.30 | **$0.00** | $70.92 |
+
+In every case the item's real sales history has a long run of zero-sale weeks immediately before the
+promotion starts (the last ~10-14 weeks of history are 0, 0, 0, ...), and SES's exponentially-weighted
+level decays toward that recent zero and never recovers before the forecast origin -- the forecast comes
+out at 1e-7 to 1e-15 units, read by the flag as "expected zero," so any real claim at all clears the
+margin. This is not a join or a units bug (the POS-based numbers above, built from the same deduction and
+the same store/SKU, are exactly right); it is SES being the wrong local baseline for an intermittent-
+demand item specifically, the same distinction `cpgos/forecast/models.py`'s Croston/SBA/TSB family exists
+for (decision 103). A quick, non-scored check on these four examples: SBA and Croston land close to the
+true POS units (22.7, 99.8, 12.0, 33.1 against real units implied by $12.84/$0.12=107, $24.96/$0.24=104,
+$25.50/$0.30=85, $70.92/$0.18=394 -- still short, but off by a multiple, not by fourteen orders of
+magnitude); TSB barely moves off zero on two of the four. None of this was turned into a second scored
+run: picking a different forecast method after seeing the held-out result is exactly the kind of
+after-the-fact tuning this whole log refuses to do, for a threshold or for a method choice alike.
+
+**Shipped as "evaluated, not shipped."** The forecast-based flag is not wired into any live decision, any
+claim page, or the Today page -- there is no "expected vs. claimed" bar and no "inflated before paid"
+card, since neither was earned. The result is shown on the Evaluation Lab page as a scored, honest
+negative, the same way the model-chosen agent loop (decision 127) and the ARIMA-family baselines
+(decision 128) are. `expected_pos`'s descriptive numbers are shown beside it, labeled as not part of the
+ship decision, so a reader sees the plumbing was sound and the forecast was the problem, not guesswork
+about which.
+
+Open, for whoever picks this up next: redo `expected_forecast` with a demand-class-aware method (Croston
+or SBA for intermittent series, the same split `cpgos/forecast/metrics.py::demand_class` already makes)
+instead of SES uniformly, and score it once, on a fresh seed range never used here (not 901-908) --
+decision 1's own rule applies to a whole new PR the same way it applies to this one.
