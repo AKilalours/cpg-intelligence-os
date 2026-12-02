@@ -9,7 +9,7 @@ from cpgos.finance import expected as exp
 from cpgos.finance.world import build_world
 from cpgos.forecast.data import Weekly
 from cpgos.ingest.reference import load_deduction_codes
-from tests.test_finance_world import cfg, sales_fixture
+from tests.test_finance_world import START, cfg, sales_fixture
 
 
 def _weekly(units: np.ndarray, weeks: list[date], item="FOODS_1_001", store="CA_1") -> Weekly:
@@ -47,11 +47,26 @@ def world(conn):
     return build_world(conn, sales_fixture(), cfg(p_promo_overclaim=1.0))
 
 
+def _world_weekly(weeks: int = 80) -> Weekly:
+    """A synthetic Weekly covering every (item, store) pair sales_fixture() uses, built directly like
+    test_forecast.py's own toy panels -- never cpgos.forecast.data.load(), which needs the real M5
+    cache (make load-m5) that CI does not build (regression: this is exactly what broke CI the first
+    time these tests were written)."""
+    items = ("FOODS_1_001", "FOODS_1_002", "FOODS_2_003")
+    stores = ("CA_1", "TX_1")
+    rows = [(it, st) for it in items for st in stores]
+    rng = np.random.default_rng(7)
+    units = rng.poisson(20, (len(rows), weeks)).astype(float)
+    cal_weeks = [START + timedelta(days=7 * i) for i in range(weeks)]
+    return Weekly(units, np.full_like(units, np.nan), cal_weeks,
+                 np.array([r[0] for r in rows]), np.array([r[1] for r in rows]),
+                 np.array(["FOODS"] * len(rows)), np.array(["FOODS_1"] * len(rows)))
+
+
 def test_compute_flags_the_real_overclaim_and_not_a_valid_claim(conn, world):
-    from cpgos.forecast import data as fdata
     assessed = ded.assess_all(conn)
     assert any(a.rule in exp.SCAN_BACK_WITH_PROMOTION for a in assessed)
-    w = fdata.load()
+    w = _world_weekly()
     rows = exp.compute(conn, w, assessed)
     truth = {d: r for d, r in conn.execute("SELECT deduction_id, reason FROM eval.gt_deduction")}
     by_truth = {}
@@ -67,16 +82,14 @@ def test_compute_flags_the_real_overclaim_and_not_a_valid_claim(conn, world):
 def test_a_claim_with_no_agreement_is_never_in_scope(conn, world):
     """No promotion on file means no terms to expect anything from -- it must never be treated as an
     expectation of $0, which would flag it for the wrong reason (docs/decisions.md 130)."""
-    from cpgos.forecast import data as fdata
     assessed = ded.assess_all(conn)
     no_agreement_ids = {a.deduction_id for a in assessed if a.rule == "scan_back_no_agreement"}
-    w = fdata.load()
+    w = _world_weekly()
     rows = exp.compute(conn, w, assessed)
     assert not ({r.deduction_id for r in rows} & no_agreement_ids)
 
 
 def test_a_claim_outside_scope_is_not_in_compute_output(conn, world):
-    from cpgos.forecast import data as fdata
-    w = fdata.load()
+    w = _world_weekly()
     rows = exp.compute(conn, w, [])
     assert rows == []
