@@ -32,7 +32,7 @@
 | Invoice-collision fix | false disputes of valid claims: **3.8%**, down from 5.5% | same claims, 8 held-out simulated ledgers (p = 0.0002) |
 | Model-chosen agent loop | **not shipped**: false disputes 5.1% vs today's playbook's 0% | same unseen claims, 2 held-out simulated ledgers |
 | Entity reconciliation | **100%** precision matching retailer/distributor names | **98.8%** precision matching product codes (exact match: 0 of 3) |
-| Expected deductions from the plan | **not shipped**: 10.8% flag precision vs the engine's own 0.7% | 47.9% of valid claims wrongly flagged, checked for a bug first (not one) |
+| Expected deductions from the plan | **not shipped**: **47.9%** of valid claims wrongly flagged vs the engine's own 0.7% | Flag precision (10.75%) equals the base rate (10.7%): no lift over random |
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
@@ -313,15 +313,21 @@ flagged. Scored once against today's engine, unchanged, on 776 claims across 8 h
 
 | 8 held-out simulated ledgers, 776 claims | Forecast-based flag |
 |---|---|
-| Precision | **10.8%** (40/372) |
-| Recall | 48.2% (40/83) |
 | Valid claims wrongly flagged | **47.9%** (332/693) |
-| Engine's own false-dispute rate, for comparison | 0.7% (5/693) |
+| Engine's own false-dispute rate, same claims, for comparison | 0.7% (5/693) |
+| Precision | 10.75% (40/372) |
+| Base rate of inflated claims (83 of 776), for comparison | 10.7% |
+| Recall | 48.2% (40/83) |
 
-Fails the pre-written criterion outright -- 15 times worse than the engine's own false-dispute rate, not
-merely not-better. Checked for a bug before accepting the loss: the identical flag logic against the
-engine's own real-POS number instead (descriptive only, not part of the ship decision) scores 59%
-precision and 55% recall from the exact same join and margin code, ruling out a shared plumbing problem.
+Fails the pre-written criterion outright, on either reading: 47.9% of valid claims wrongly flagged against
+the engine's own 0.7% is the direct, like-for-like comparison (both are a share of the same 693 valid
+claims); precision and the false-dispute rate are not the same measure and should not be divided into each
+other, but on its own terms the flag's precision (10.75%) is itself the tell -- it is statistically the
+same as the base rate of inflated claims in this sample (10.7%), meaning the flag catches inflated claims
+at almost exactly the rate blind guessing would. Checked for a bug before accepting the loss: the identical
+flag logic against the engine's own real-POS number instead (descriptive only, not part of the ship
+decision) scores 59% precision and 55% recall from the exact same join and margin code, ruling out a
+shared plumbing problem.
 Reading the actual false positives traced it to a specific, understood cause: several of the flagged
 items have a run of zero-sale weeks right before the promotion starts, and the forecast's level decays
 toward that zero and never recovers, so almost any real claim clears the margin -- SES is simply the

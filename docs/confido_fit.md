@@ -73,12 +73,15 @@ company's stated roadmap.
 2. **Connected plan: expected deductions before they arrive -- tried, and reported honestly as a loss.**
    From the promotion calendar and a $0 local forecast, predict what each scan-back claim should be before
    any POS data or the claim itself exists; flag a claim far above its expectation. Scored once against
-   today's engine on 776 claims across 8 held-out simulated ledgers: the flag's precision (10.8%) was far
-   worse than the engine's own false-dispute rate (0.7%), and it wrongly flagged almost half of genuinely
-   valid claims. Checked for a bug before accepting the loss -- the identical logic against the engine's own
-   real-POS number scores well (59% precision), ruling out a shared plumbing problem; the forecast itself
-   (SES, a plain local baseline with no promotion awareness) is the specific weak point, shown concretely on
-   real examples (decision 130). Not shipped; shown as a scored, honest negative on the Evaluation Lab page
+   today's engine on 776 claims across 8 held-out simulated ledgers: it wrongly flagged 47.9% of genuinely
+   valid claims against the engine's own 0.7% false-dispute rate -- the like-for-like comparison, both a
+   share of the same valid claims. Its precision (10.75%) is a different measure and should not be divided
+   against the false-dispute rate, but is itself damning: statistically the same as the base rate of
+   inflated claims in the sample (10.7%), so no lift over guessing. Checked for a bug before accepting the
+   loss -- the identical logic against the engine's own real-POS number scores well (59% precision), ruling
+   out a shared plumbing problem; the forecast itself (SES, a plain local baseline with no promotion
+   awareness) is the specific weak point, shown concretely on real examples (decision 130). Not shipped;
+   shown as a scored, honest negative on the Evaluation Lab page
    only, not wired into any claim or Today-page UI.
 3. **Retrieval and a model-chosen agent loop for disputes -- tried, and reported honestly either way.**
    Evidence retrieval (hybrid BM25 + fuzzy matching over promotion, POS, and invoice records) is shipped as the
