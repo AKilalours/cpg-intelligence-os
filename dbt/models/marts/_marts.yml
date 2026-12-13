@@ -1,0 +1,147 @@
+version: 2
+models:
+- name: fct_remittance_lines
+  description: One row per remittance line, with what was applied to it and what is unapplied.
+  columns:
+  - name: remittance_line_id
+    data_tests:
+    - unique
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_remittance_lines')
+          field: remittance_line_id
+  - name: payment_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_payments')
+          field: payment_id
+  - name: approved_amount
+    data_tests:
+    - not_null
+  - name: unapplied_amount
+    data_tests:
+    - not_null
+  - name: application_state
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - unmatched
+          - proposed
+          - approved
+          - deduction
+- name: fct_deductions
+  description: 'One row per claim: code family, latest engine assessment, latest case, agent and human decision.'
+  columns:
+  - name: deduction_id
+    data_tests:
+    - unique
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_deductions')
+          field: deduction_id
+  - name: code_family
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - promotion
+          - pricing
+          - shortage
+          - compliance
+          - spoils_returns
+          - adjustment
+          - other
+          - uncoded
+  - name: engine_verdict
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - valid
+          - invalid
+          - partially_valid
+          - needs_evidence
+          - not_assessed
+  - name: assessment_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_deduction_assessments')
+          field: assessment_id
+  - name: case_id
+    data_tests:
+    - unique
+    - relationships:
+        arguments:
+          to: ref('stg_investigation_cases')
+          field: case_id
+  - name: agent_action
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - accept
+          - dispute
+          - request
+  - name: recoverable_amount
+    data_tests:
+    - not_null
+- name: mart_deductions_by_family
+  description: Claims and dollars by code family and engine verdict.
+  columns:
+  - name: code_family
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - promotion
+          - pricing
+          - shortage
+          - compliance
+          - spoils_returns
+          - adjustment
+          - other
+          - uncoded
+  - name: engine_verdict
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - valid
+          - invalid
+          - partially_valid
+          - needs_evidence
+          - not_assessed
+  - name: claims
+    data_tests:
+    - not_null
+- name: mart_eval_releases
+  description: Every scored report, numbered by release within its kind.
+  columns:
+  - name: report_id
+    data_tests:
+    - unique
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_eval_reports')
+          field: report_id
+  - name: kind
+    data_tests:
+    - not_null
+  - name: release_number
+    data_tests:
+    - not_null
+  - name: is_latest
+    data_tests:
+    - not_null

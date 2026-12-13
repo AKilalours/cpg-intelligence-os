@@ -18,3 +18,8 @@ local_runs/
 
 # Throwaway copy used to build the public static site
 .public-build/
+
+# dbt: its own environment and build output (docs/decisions.md 134)
+.venv-dbt/
+dbt/target/
+dbt/logs/
