@@ -10,10 +10,17 @@ evidence for every department; every investigation case, deduction and review-qu
 FATURA and CORD, both CC BY 4.0); a grid of error-budget replays. Nothing is written to the database.
 
 Run with the database up:  make public-snapshot   (writes public-snapshot/, about 30 MB)
+                            make public-snapshot-check   (writes nothing; fails if any file is out of date)
+
+Every answer is asked again on every run and compared byte for byte with the file on disk. A file used to be
+reused whenever it existed, so a changed endpoint kept serving its old answer to the public copy, and a stale
+list (cases, deductions, forecast lists) also decided which detail pages were recorded at all
+(docs/decisions.md 133). Files no request produced this run are removed as orphans.
 """
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import os
@@ -47,16 +54,32 @@ def q(v) -> str:
 
 
 class Recorder:
-    def __init__(self):
-        self.c = TestClient(api.app)
+    """Asks the API every time; never trusts a file already on disk. In check mode it writes nothing and
+    only collects what differs, so `finish` can fail loudly."""
+
+    def __init__(self, out: Path = OUT, client=None, check: bool = False):
+        self.out = out
+        self.c = client or TestClient(api.app)
+        self.check = check
         self.n = 0
         self.bytes = 0
         self.missing: list[str] = []
+        self.seen: set[Path] = set()      # every file this run produced, so the rest can be pruned
+        self.changed: list[str] = []      # files whose bytes differ from what was on disk
+        self.added: list[str] = []        # files that did not exist before
+
+    def put(self, p: Path, body: bytes) -> None:
+        self.seen.add(p)
+        old = p.read_bytes() if p.exists() else None
+        if old == body:
+            return
+        (self.changed if old is not None else self.added).append(str(p.relative_to(self.out)))
+        if not self.check:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(body)
 
     def get(self, path: str, required: bool = True):
-        p = OUT / "snap" / f"{key(path)}.json"
-        if p.exists():
-            return json.loads(p.read_text())
+        p = self.out / "snap" / f"{key(path)}.json"
         r = self.c.get(path)
         if r.status_code != 200:
             if required:
@@ -64,10 +87,37 @@ class Recorder:
             self.missing.append(path)
             return None
         body = r.content
-        p.write_bytes(body)
+        self.put(p, body)
         self.n += 1
         self.bytes += len(body)
         return r.json()
+
+    def orphans(self) -> list[Path]:
+        """Recorded files no request produced this run: the app no longer asks for them."""
+        snapdir = self.out / "snap"
+        return sorted(p for p in snapdir.rglob("*") if p.is_file() and p not in self.seen) if snapdir.is_dir() else []
+
+    def finish(self) -> int:
+        """Prune orphans (record mode) and report every file that was out of date. Check mode returns 1 if
+        anything at all differs, so a stale public copy cannot pass unnoticed."""
+        orphans = self.orphans()
+        stale = self.changed + [str(p.relative_to(self.out)) for p in orphans]
+        for label, items in (("changed", self.changed), ("new", self.added),
+                             ("orphaned", [str(p.relative_to(self.out)) for p in orphans])):
+            if items:
+                print(f"{len(items)} {label}:")
+                for x in items:
+                    print(f"   {x}")
+        if self.check:
+            if stale or self.added:
+                print(f"public snapshot is OUT OF DATE: {len(self.changed)} changed, {len(self.added)} missing, "
+                      f"{len(orphans)} orphaned. Run: make public-snapshot", file=sys.stderr)
+                return 1
+            print("public snapshot matches the live API")
+            return 0
+        for p in orphans:
+            p.unlink()
+        return 0
 
     def series(self, item: str, store: str):
         return self.get(f"/api/forecast/series?item={q(item)}&store={q(store)}", required=False)
@@ -75,24 +125,26 @@ class Recorder:
 
 def image(rec: Recorder, doc_id: int) -> None:
     from PIL import Image
-    out = OUT / "snap" / "img" / f"{doc_id}.jpg"
-    if out.exists():
-        return
+    out = rec.out / "snap" / "img" / f"{doc_id}.jpg"
     r = rec.c.get(f"/api/documents/{doc_id}/image")
     if r.status_code != 200:
         rec.missing.append(f"image {doc_id}")
         return
     im = Image.open(io.BytesIO(r.content)).convert("RGB")
     im.thumbnail((1400, 1800))
-    im.save(out, "JPEG", quality=82, optimize=True)
-    rec.bytes += out.stat().st_size
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=82, optimize=True)
+    rec.put(out, buf.getvalue())
+    rec.bytes += len(buf.getvalue())
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="write nothing; exit 1 if any recorded file is out of date")
+    check = ap.parse_args().check
     # Set here, not at import: tests import this module, and a process-wide read-only flag would break them.
     os.environ["CPGOS_READ_ONLY"] = "1"
-    (OUT / "snap" / "img").mkdir(parents=True, exist_ok=True)
-    rec = Recorder()
+    rec = Recorder(check=check)
     g = rec.get
 
     # Today
@@ -163,15 +215,22 @@ def main() -> int:
               "/api/evaluation/latest?kind=expected_seeds"]:
         g(p, required=False)
 
-    imgs = sorted(int(p.stem) for p in (OUT / "snap" / "img").glob("*.jpg"))
-    (OUT / "manifest.json").write_text(json.dumps({
+    imgs = sorted(int(p.stem) for p in rec.seen if p.suffix == ".jpg")
+    manifest = json.dumps({
         "series": len(pairs), "documents": imgs, "cases": [c["case_id"] for c in g("/api/cases")],
         "deductions": [d["deduction_id"] for d in g("/api/deductions?order=priority&limit=1000")],
         "replay": {"faults": FAULTS, "audits": AUDITS, "seeds": SEEDS}, "list_limit": LIST_LIMIT, "promo_list": PROMO_LIST,
-        "missing": rec.missing[:50], "missing_count": len(rec.missing)}, indent=1))
-    total = sum(p.stat().st_size for p in (OUT / "snap").rglob("*") if p.is_file())
-    print(f"recorded {rec.n:,} answers and {len(imgs)} images; {total / 1e6:.1f} MB in {OUT}; {len(rec.missing)} not available")
-    return 0
+        "missing": rec.missing[:50], "missing_count": len(rec.missing)}, indent=1)
+    status = rec.finish()
+    mp = OUT / "manifest.json"
+    if mp.exists() and mp.read_text() != manifest:
+        print("manifest.json changed")
+        status = 1 if check else status
+    if not check:
+        mp.write_text(manifest)
+    print(f"asked {rec.n:,} answers and {len(imgs)} images ({rec.bytes / 1e6:.1f} MB); {len(rec.changed)} changed, "
+          f"{len(rec.added)} new; {len(rec.missing)} not available")
+    return status
 
 
 if __name__ == "__main__":

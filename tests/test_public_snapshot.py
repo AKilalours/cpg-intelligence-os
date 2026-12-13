@@ -74,3 +74,60 @@ def test_list_sizes_are_within_the_api_caps():
     cap = next(p.field_info.metadata for p in route.dependant.query_params if p.name == "limit")
     le = next(m.le for m in cap if hasattr(m, "le"))
     assert snap.LIST_LIMIT <= le and snap.PROMO_LIST <= le
+
+
+def _toy(answer: dict):
+    """A tiny API whose answer the test can change between runs, plus a list that drives a detail page."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    app = FastAPI()
+    app.get("/api/thing")(lambda: answer)
+    app.get("/api/items")(lambda: answer["items"])
+    app.get("/api/items/{i}")(lambda i: {"id": i})
+    return TestClient(app)
+
+
+def _run(out, client, check=False):
+    rec = snap.Recorder(out=out, client=client, check=check)
+    rec.get("/api/thing")
+    for i in rec.get("/api/items"):
+        rec.get(f"/api/items/{i}")
+    return rec, rec.finish()
+
+
+def test_a_changed_answer_is_re_recorded_not_reused(tmp_path):
+    """Regression (decision 133): the recorder returned any file that already existed without asking the API,
+    so a changed endpoint kept its old answer in the public copy. Fails on that behaviour."""
+    answer = {"score": 0.86, "items": [1, 2]}
+    c = _toy(answer)
+    _run(tmp_path, c)
+    f = tmp_path / "snap" / f"{snap.key('/api/thing')}.json"
+    before = f.read_bytes()
+    answer["score"] = 1.26
+    rec, status = _run(tmp_path, c)
+    assert f.read_bytes() != before and b"1.26" in f.read_bytes()
+    assert rec.changed == [str(f.relative_to(tmp_path))] and status == 0
+
+
+def test_a_stale_list_no_longer_decides_which_details_are_recorded(tmp_path):
+    """A new item in a list gets its detail page; a dropped item's page is pruned as an orphan."""
+    answer = {"score": 1, "items": [1, 2]}
+    c = _toy(answer)
+    _run(tmp_path, c)
+    answer["items"] = [2, 3]
+    _run(tmp_path, c)
+    names = {p.name for p in (tmp_path / "snap").glob("*.json")}
+    assert f"{snap.key('/api/items/3')}.json" in names
+    assert f"{snap.key('/api/items/1')}.json" not in names
+
+
+def test_check_mode_fails_loudly_and_writes_nothing(tmp_path):
+    answer = {"score": 1, "items": [1]}
+    c = _toy(answer)
+    _run(tmp_path, c)
+    assert _run(tmp_path, c, check=True)[1] == 0          # nothing changed: passes
+    f = tmp_path / "snap" / f"{snap.key('/api/thing')}.json"
+    before = f.read_bytes()
+    answer["score"] = 2
+    rec, status = _run(tmp_path, c, check=True)
+    assert status == 1 and rec.changed and f.read_bytes() == before
