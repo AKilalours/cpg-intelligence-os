@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { DUE_SOON_DAYS } from "@/lib/deadlines";
 import { count, fromCents, money, toCents } from "@/lib/format";
 import type { Deduction, DeductionDetail } from "@/lib/types";
 import { useReviewer } from "@/components/useReviewer";
@@ -79,8 +80,8 @@ export function DeadlineBoard({ rows }: { rows: Deduction[] }) {
           <text x={x(lo) + 6} y="232" className="fill-debit text-[11px]">Window closed</text>
           <line x1={x(0)} x2={x(0)} y1="14" y2="214" stroke="#1F2A24" strokeDasharray="3 3" />
           <text x={x(0)} y="9" textAnchor="middle" className="fill-ink text-[11px] font-semibold">Ledger date</text>
-          <line x1={x(21)} x2={x(21)} y1="14" y2="214" stroke="#C9E34F" strokeWidth="3" />
-          <text x={x(21) + 4} y="232" className="fill-ink text-[11px]">21 days: act now</text>
+          <line x1={x(DUE_SOON_DAYS)} x2={x(DUE_SOON_DAYS)} y1="14" y2="214" stroke="#C9E34F" strokeWidth="3" />
+          <text x={x(DUE_SOON_DAYS) + 4} y="232" className="fill-ink text-[11px]">{DUE_SOON_DAYS} days: act now</text>
           <text x="960" y="232" textAnchor="end" className="fill-muted text-[11px]">{hi} days out</text>
           {rows.map((d, n) => {
             const l = lane(d.verdict), li = LANES.indexOf(l);
@@ -114,7 +115,7 @@ export function DeadlineBoard({ rows }: { rows: Deduction[] }) {
                 <span className="text-right font-serif text-xl tabular-nums">{money(d.amount)}</span>
                 <span className="hidden md:block">
                   <span className="block h-1.5 rounded-full bg-rule">
-                    <span className={`block h-1.5 origin-left rounded-full animate-grow ${dl < 0 ? "bg-debit" : dl <= 21 ? "bg-tag" : "bg-leaf"}`}
+                    <span className={`block h-1.5 origin-left rounded-full animate-grow ${dl < 0 ? "bg-debit" : dl <= DUE_SOON_DAYS ? "bg-tag" : "bg-leaf"}`}
                           style={{ width: `${Math.max(4, Math.min(100, 100 - (dl / Math.max(hi, 1)) * 100))}%` }} />
                   </span>
                   <span className="text-xs text-muted">{dl < 0 ? `closed ${-dl}d ago` : `${dl} days left`}</span>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { count, money } from "@/lib/format";
+import { showingLabel } from "@/lib/queue";
 import type { CaseRow } from "@/lib/types";
 
 export const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -60,7 +61,7 @@ export function CaseQueue({ rows }: { rows: CaseRow[] }) {
                 {r.differs_from_engine ? <span className="mr-2 rounded bg-tag px-1.5 py-0.5 text-xs font-bold">engine said {r.engine_verdict.replace("_", " ")}</span> : null}
                 {r.agent_action === "request" && r.agent_request ? <>Missing: {r.agent_request}</> : cap(r.agent_reason)}
               </span>
-              <span className="text-right font-serif text-xl tabular-nums">{money(r.amount)}</span>
+              <span className="text-right tabular-nums">{caseAmount(r)}</span>
               <span className="hidden text-right md:block">
                 {r.human_action
                   ? <span className="rounded-full bg-paper px-3 py-1 text-xs">{r.human_action.replace("case_", "").replace("_", " ")} · {r.reviewer}</span>
@@ -73,7 +74,7 @@ export function CaseQueue({ rows }: { rows: CaseRow[] }) {
       </ul>
       {list.length > shown ? (
         <button onClick={() => setShown((s) => s + 12)} className="mt-3 rounded-full border border-rule px-4 py-2 text-sm hover:border-forest">
-          Show 12 more of {count(list.length - shown)}
+          {showingLabel(shown, list.length)}
         </button>
       ) : null}
     </div>
@@ -87,4 +88,13 @@ function Stat({ n, label, hot = false }: { n: number; label: string; hot?: boole
       <div className="mt-2 text-sm">{label}</div>
     </div>
   );
+}
+
+// A dispute asks back what the evidence does not support, not the whole claim: show that first (issue #50).
+function caseAmount(r: CaseRow) {
+  if (r.agent_action === "dispute" && r.recoverable !== null && Number(r.recoverable) !== Number(r.amount)) {
+    return (<><span className="block font-serif text-xl">{money(r.recoverable)} back</span>
+      <span className="block text-xs text-muted">of {money(r.amount)} claimed</span></>);
+  }
+  return <span className="font-serif text-xl">{money(r.amount)}</span>;
 }

@@ -57,20 +57,28 @@ _LATEST = """
     LEFT JOIN deduction_code dc USING (deduction_code_id) LEFT JOIN human USING (case_id)"""
 
 
+# What the agent did that agrees with the engine's verdict. Requesting a document when the engine itself says
+# it needs evidence is agreement, not a difference: counting it inflated "agent and engine differ" from 4 to 65
+# (tester report, issue #50).
+AGREES = {"accept": ("valid",), "dispute": ("invalid", "partially_valid"), "request": ("needs_evidence",)}
+
+
+def differs_from_engine(agent_action: str, engine_verdict: str) -> bool:
+    return engine_verdict not in AGREES.get(agent_action, ())
+
+
 def queue(conn: psycopg.Connection, action: str | None = None, limit: int = 500) -> list[dict]:
     """Latest case per claim. Interesting first: what differs from the engine, then disputes, then the rest."""
     rows = _rows(conn, _LATEST + " WHERE (%s::text IS NULL OR rec.payload->>'action' = %s) ORDER BY c.case_id",
                  (action, action))
+    for r in rows:
+        r["differs_from_engine"] = differs_from_engine(r["agent_action"], r["engine_verdict"])
+
     def rank(r):
-        differs = not ((r["agent_action"] == "accept" and r["engine_verdict"] == "valid") or
-                       (r["agent_action"] == "dispute" and r["engine_verdict"] in ("invalid", "partially_valid")))
         # Decided last; then claims still inside their dispute window (only those can still be recovered);
         # then where the agent and engine differ; disputes before requests before acceptances; nearest deadline.
-        return (r["human_action"] is not None, not r["window_open"], not differs,
+        return (r["human_action"] is not None, not r["window_open"], not r["differs_from_engine"],
                 {"dispute": 0, "request": 1, "accept": 2}[r["agent_action"]], str(r["dispute_deadline"]))
-    for r in rows:
-        r["differs_from_engine"] = not ((r["agent_action"] == "accept" and r["engine_verdict"] == "valid") or
-                                        (r["agent_action"] == "dispute" and r["engine_verdict"] in ("invalid", "partially_valid")))
     return sorted(rows, key=rank)[:limit]
 
 

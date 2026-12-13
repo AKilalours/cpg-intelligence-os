@@ -8,8 +8,10 @@ import { PromoPlanner } from "./PromoPlanner";
 export const dynamic = "force-dynamic";
 
 export default async function PromotionsPage() {
-  const ev = await api<PromoEvidence>("/api/promo/evidence?dept=FOODS_3");
-  const items = await api<ForecastBrief[]>("/api/forecast/find?q=FOODS_3&limit=8");
+  // Opens on every department: it opened on FOODS 3 under an "All 23,080" button, so a department's payback
+  // rate read like the total (tester report, issue #50).
+  const ev = await api<PromoEvidence>("/api/promo/evidence?dept=");
+  const items = await api<ForecastBrief[]>("/api/forecast/find?q=&limit=8");
   const first = items.ok && items.data[0]
     ? await api<ForecastSeries>(`/api/forecast/series?item=${encodeURIComponent(items.data[0].item)}&store=${encodeURIComponent(items.data[0].store)}`)
     : null;

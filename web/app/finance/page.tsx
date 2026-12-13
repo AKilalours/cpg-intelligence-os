@@ -31,7 +31,10 @@ function Split({ c }: { c: CashAppSummary }) {
             <span className="text-muted">{p.label}</span>
           </span>
         ))}
-        <span className="ml-auto text-muted">Unposted cash <span className="font-semibold text-ink">{money(c.unapplied_cash)}</span></span>
+        <span className="ml-auto text-muted" title="Payments received minus cash posted to invoices">
+          Unposted cash <span className="font-semibold text-ink">{money(c.unapplied_cash)}</span>
+          <span className="block text-xs">{money(c.not_posted_amount)} not yet posted, less {money(c.deducted_on_remittances)} retailers deducted</span>
+        </span>
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ export function AgentProof({ r }: { r: AgentReport }) {
   return (
     <section aria-label="Investigation agent" className="mb-14 rounded-3xl border border-rule bg-sheet p-6 md:p-10">
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-3xl">The investigation agent, scored once</h2>
+        <h2 className="text-3xl">One ledger, the regions the agent was never tuned on</h2>
         <span className="text-sm text-muted">{r.body.agent} · {b.regions.join(" + ")} · {b.claims} claims · report {r.report_id}</span>
       </div>
       <div className="grid gap-6 md:grid-cols-2">

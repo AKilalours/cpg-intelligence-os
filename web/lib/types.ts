@@ -32,7 +32,7 @@ export interface Overview {
     as_of: string;
     open_deductions: number;
     open_deduction_amount: Decimal;
-    deductions_due_14d: number;
+    deductions_due_soon: number; due_soon_days: number;
     unapplied_cash: Decimal;
     proposed_cash_applications: number;
   };
@@ -126,6 +126,7 @@ export interface CashAppItem {
 }
 
 export interface CashAppSummary {
+  not_posted_amount: Decimal; deducted_on_remittances: Decimal;
   cash_lines: number;
   auto_applied: number;
   approved_by_person: number;

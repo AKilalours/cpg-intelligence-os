@@ -202,6 +202,8 @@ def main() -> int:
         for b in g(f"/api/forecast/find?q={q(d)}&limit={PROMO_LIST}"):
             pairs.add((b["item"], b["store"]))
     g("/api/forecast/find?q=FOODS_3&limit=8")
+    for b in g("/api/forecast/find?q=&limit=8"):          # the Promotions page opens on all departments (issue #50)
+        pairs.add((b["item"], b["store"]))
 
     # Lost sales
     lost = g("/api/lost/summary")
@@ -219,7 +221,7 @@ def main() -> int:
     # Proof and evaluation
     for p in ["/api/evaluation/latest?kind=phase2a", "/api/ingestion-runs?limit=100", "/api/evaluation/routing-history",
               "/api/evaluation/latest?kind=agent", "/api/evaluation/latest?kind=entities",
-              "/api/evaluation/latest?kind=expected_seeds"]:
+              "/api/evaluation/latest?kind=expected_seeds", "/api/evaluation/agent-seeds"]:
         g(p, required=False)
 
     imgs = sorted(int(p.stem) for p in rec.seen if p.suffix == ".jpg")

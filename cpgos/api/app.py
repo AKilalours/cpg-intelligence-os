@@ -85,9 +85,14 @@ def health(conn: psycopg.Connection = Depends(get_conn)) -> s.Health:
     return s.Health(database="ok", migrations_applied=names)
 
 
+# One urgency window for every page: Today said "due in 14 days" while the deadline board drew "21 days: act now"
+# (tester report, issue #50). web/lib/deadlines.ts holds the same number; tests/test_api.py checks they agree.
+DUE_SOON_DAYS = 21
+
+
 def _as_of(conn: psycopg.Connection):
     """Deadlines are measured against the financial world's clock, not the wall clock:
-    the world ends in 2016, so 'due in 14 days' against today would always be zero."""
+    the world ends in 2016, so 'due soon' against today would always be zero."""
     return conn.execute("SELECT coalesce(max(as_of_date), current_date) AS d FROM world_clock").fetchone()["d"]
 
 
@@ -99,8 +104,8 @@ def overview(conn: psycopg.Connection = Depends(get_conn)) -> s.Overview:
              count(*) FILTER (WHERE status IN ('open','investigating','disputed')) AS open_deductions,
              coalesce(sum(amount) FILTER (WHERE status IN ('open','investigating','disputed')), 0) AS open_deduction_amount,
              count(*) FILTER (WHERE status IN ('open','investigating')
-                              AND dispute_deadline BETWEEN %(d)s AND %(d)s::date + 14) AS deductions_due_14d
-           FROM deduction""", {"d": as_of}
+                              AND dispute_deadline BETWEEN %(d)s AND %(d)s::date + %(soon)s) AS deductions_due_soon
+           FROM deduction""", {"d": as_of, "soon": DUE_SOON_DAYS}
     ).fetchone()
     cash = conn.execute(
         """SELECT
@@ -120,7 +125,7 @@ def overview(conn: psycopg.Connection = Depends(get_conn)) -> s.Overview:
              (SELECT count(*) FROM quarantined_row) AS quarantined_rows"""
     ).fetchone()
     return s.Overview(
-        exposure=s.Exposure(as_of=as_of, **exp, **cash),
+        exposure=s.Exposure(as_of=as_of, due_soon_days=DUE_SOON_DAYS, **exp, **cash),
         coverage=s.DataCoverage(**cov),
         recent_runs=_runs(conn, limit=10),
     )
@@ -258,6 +263,11 @@ def cash_application(limit: int = Query(50, ge=1, le=500), conn: psycopg.Connect
     unapplied = conn.execute(
         """SELECT (SELECT coalesce(sum(amount), 0) FROM payment)
                 - (SELECT coalesce(sum(applied_amount), 0) FROM cash_application WHERE status = 'approved') AS u""").fetchone()["u"]
+    parts = conn.execute(
+        f"""SELECT coalesce(sum(r.net_amount) FILTER (WHERE {CASH_LINE_SQL}), 0)
+                   - coalesce((SELECT sum(applied_amount) FROM cash_application WHERE status = 'approved'), 0) AS not_posted,
+                   -coalesce(sum(r.net_amount) FILTER (WHERE NOT ({CASH_LINE_SQL})), 0) AS deducted
+            FROM remittance_line r""").fetchone()
     review = conn.execute(
         """SELECT r.remittance_line_id, p.payment_reference, p.payment_date, r.raw_invoice_ref, r.net_amount AS amount,
                   i.invoice_number AS suggested_invoice, c.confidence, c.match_explanation AS explanation,
@@ -275,7 +285,8 @@ def cash_application(limit: int = Query(50, ge=1, le=500), conn: psycopg.Connect
              AND NOT EXISTS (SELECT 1 FROM cash_application c WHERE c.remittance_line_id = r.remittance_line_id
                              AND c.status IN ('approved', 'proposed'))
            ORDER BY r.net_amount DESC LIMIT %s""", (limit,)).fetchall()
-    return s.CashAppSummary(**counts, unapplied_cash=unapplied,
+    return s.CashAppSummary(**counts, unapplied_cash=unapplied, not_posted_amount=parts["not_posted"],
+                            deducted_on_remittances=parts["deducted"],
                             review_queue=[s.CashAppItem(**r) for r in review],
                             unmatched_lines=[s.CashAppItem(**r) for r in unmatched])
 
@@ -959,3 +970,17 @@ def lost_item(item: str = Query(..., max_length=40), store: str = Query(..., max
     m = (d["item"] == item) & (d["store"] == store)
     return [{"week": str(w), "sold": float(s), "expected": round(float(e), 1), "lost": round(float(l), 2)}
             for w, s, e, l in sorted(zip(d["week"][m], d["sold"][m], d["expected"][m], d["lost"][m]))]
+
+
+@app.get("/api/evaluation/agent-seeds")
+def agent_seeds_summary(conn: psycopg.Connection = Depends(get_conn)) -> dict | None:
+    """The headline agent comparison (Today and Investigate: "1 wrongful dispute against 24") with its population,
+    without the per-claim list the stored report also keeps (about 600 KB). The Proof page showed only the
+    one-ledger report, so the headline could not be checked there (tester report, issue #50)."""
+    r = conn.execute("SELECT report_id, created_at, body - 'claims' AS body FROM eval.report "
+                     "WHERE kind = 'agent_seeds' ORDER BY report_id DESC LIMIT 1").fetchone()
+    if r is None:
+        return None
+    b = r["body"]
+    return {"report_id": r["report_id"], "created_at": r["created_at"], "agent": b["agent"], "worlds": b["worlds"],
+            "all_regions": b["all_regions"]}

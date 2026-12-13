@@ -21,7 +21,8 @@ class Exposure(BaseModel):
     as_of: date                     # the financial world's clock; today when no world is loaded
     open_deductions: int
     open_deduction_amount: Decimal
-    deductions_due_14d: int
+    deductions_due_soon: int        # dispute deadline within DUE_SOON_DAYS (app.py); was a separate 14-day window
+    due_soon_days: int = 21
     unapplied_cash: Decimal
     proposed_cash_applications: int
 
@@ -147,6 +148,10 @@ class CashAppSummary(BaseModel):
     unmatched: int
     applied_amount: Decimal
     unapplied_cash: Decimal
+    # Unposted cash = cash lines not yet posted (most of them waiting for review) minus what retailers deducted
+    # on their remittances. Today shows the first; this page showed only the total (tester report, issue #50).
+    not_posted_amount: Decimal = Decimal(0)
+    deducted_on_remittances: Decimal = Decimal(0)
     review_queue: list[CashAppItem]
     unmatched_lines: list[CashAppItem]
 

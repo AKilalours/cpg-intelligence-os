@@ -35,8 +35,8 @@ export default async function TodayPage() {
       <h1 className="mb-8 font-serif text-5xl font-light tracking-tight md:text-6xl">Today, as of {e.as_of}</h1>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile href="/finance" hot={e.deductions_due_14d > 0} label="disputes due in 14 days">
-          <CountUp to={e.deductions_due_14d} format="int" />
+        <Tile href="/finance" hot={e.deductions_due_soon > 0} label={`disputes due in ${e.due_soon_days} days`}>
+          <CountUp to={e.deductions_due_soon} format="int" />
         </Tile>
         <Tile href="/documents" hot={waiting > 0} label="invoices need you">
           <CountUp to={waiting} format="int" />
@@ -101,7 +101,7 @@ export default async function TodayPage() {
         )}
       </details>
       <NextSteps steps={[
-        { href: "/investigation", title: `Review the ${e.deductions_due_14d} disputes due in 14 days`, detail: "Start with the claim closest to its deadline", roles: ["deductions"] },
+        { href: "/investigation", title: `Review the ${e.deductions_due_soon} disputes due in ${e.due_soon_days} days`, detail: "Start with the claim closest to its deadline", roles: ["deductions"] },
         { href: "/lost-sales", title: "Find where empty shelves cost the most", detail: "52 weeks, 10 stores, one grid", roles: ["planning"] },
         { href: "/evaluation", title: "Check how every number was measured", detail: "Held-out data, scored once", roles: ["leadership"] },
         { href: "/documents", title: `Clear the ${waiting} invoices waiting for review`, detail: "Only the fields the readers could not settle", roles: ["deductions"] },
