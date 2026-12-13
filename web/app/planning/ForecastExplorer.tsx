@@ -16,7 +16,7 @@ const METHOD: Record<string, { label: string; color: string; dash?: string }> = 
   // Aggregate-only baselines (docs/decisions.md 128): scored on the test weeks alongside everything
   // else, not wired into this page's per-series chart, so they never appear in METHOD-colored lines.
   auto_arima: { label: "AutoARIMA", color: "#4A6FA5" }, ets: { label: "AutoETS", color: "#A5664A" },
-  theta: { label: "AutoTheta", color: "#6B8F6B" },
+  theta: { label: "AutoTheta", color: "#6B8F6B" }, prophet: { label: "Prophet", color: "#8A5A9E" },
 };
 const ARIMA_FAMILY = ["auto_arima", "ets", "theta"];
 const CLASS: Record<string, string> = { smooth: "Smooth", erratic: "Erratic", intermittent: "Intermittent", lumpy: "Lumpy" };
@@ -149,6 +149,8 @@ export function ForecastExplorer({ summary, initialList, initial }: { summary: F
         </div>
       ) : null}
 
+      {summary.sample_test ? <SampleTest t={summary.sample_test} /> : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search item, e.g. FOODS_3_090" aria-label="Search item"
                className="w-60 rounded-full border border-rule bg-sheet px-4 py-2 text-sm" />
@@ -213,6 +215,35 @@ export function ForecastExplorer({ summary, initialList, initial }: { summary: F
       </div>
       <p className="text-sm text-muted">Real Walmart M5 sales. Test weeks {summary.test_weeks[0]} to {summary.test_weeks[1]}, scored once after the model was frozen.
         The shaded band is an 80% range learned from earlier weeks only. Future weeks use the known calendar; the price plan there is unknown.</p>
+    </div>
+  );
+}
+
+function SampleTest({ t }: { t: NonNullable<ForecastSummary["sample_test"]> }) {
+  const p = t.paired.lgbm_vs_prophet;
+  const rows = Object.entries(t.scores).sort((a, b) => a[1].wrmsse - b[1].wrmsse);
+  const worst = Math.max(...rows.map(([, v]) => v.wrmsse));
+  const base = t.scores.prophet.wrmsse;
+  const verdict = t.verdict === "lgbm_wins" ? "LightGBM stays" : t.verdict === "prophet_wins" ? "Prophet ahead on the sample" : "No clear difference";
+  return (
+    <div className="rounded-2xl border border-rule bg-sheet p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="text-sm font-bold">Prophet, tried on {t.sample.toLocaleString()} series sampled by demand class</div>
+        <span className="rounded-full bg-forest px-3 py-1 text-xs text-paper">{verdict}</span>
+      </div>
+      <div className="mt-3 grid gap-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
+            <span className="truncate"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: METHOD[k]?.color ?? "#999" }} />{METHOD[k]?.label ?? k}</span>
+            <span className="h-2.5 rounded-full bg-paper"><span className="block h-full rounded-full" style={{ width: `${(v.wrmsse / worst) * 100}%`, background: METHOD[k]?.color ?? "#999" }} /></span>
+            <span className="text-right tabular-nums">{v.wrmsse.toFixed(3)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        Same {p.series.toLocaleString()} series, same held-out weeks ({t.test_weeks[0]} to {t.test_weeks[1]}), scored once.
+        LightGBM&apos;s weighted error is {pct(-p.relative)} lower than Prophet&apos;s (95% interval {pct(-p.ci95[1] / base)} to {pct(-p.ci95[0] / base)}).
+      </p>
     </div>
   );
 }

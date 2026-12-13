@@ -46,6 +46,22 @@ def test_summary_without_reports_still_answers(client):
     assert r["series"] == 3 and r["classes"]["lumpy"] == 1 and r["stores"] == ["CA_1", "TX_2"]
 
 
+def test_summary_serves_the_prophet_sample_without_its_series_list(client, tmp_path, monkeypatch):
+    """Decision 132: the sample comparison reaches Planning; the 3,000 audited series ids stay in the report."""
+    import json
+    sc = {"wrmsse": 1.0, "series_scored": 2}
+    (tmp_path / "prophet-1.0.0_test.json").write_text(json.dumps({
+        "sample": 2, "sample_by_class": {"smooth": 2}, "verdict": "lgbm_wins", "test_weeks": ["a", "b"],
+        "scores": {k: sc for k in ("lgbm", "prophet", "ses", "theta")},
+        "paired": {"lgbm_vs_prophet": {"difference": -0.4, "ci95": [-0.6, -0.2], "relative": -0.3, "series": 2},
+                   "lgbm_vs_ses": {}},
+        "sample_series": ["FOODS_1|CA_1", "FOODS_2|CA_1"]}))
+    monkeypatch.setattr(api, "_REPORTS", tmp_path)
+    t = client.get("/api/forecast/summary").json()["sample_test"]
+    assert t["verdict"] == "lgbm_wins" and set(t["paired"]) == {"lgbm_vs_prophet"}
+    assert set(t["scores"]) == {"lgbm", "prophet", "ses"} and "sample_series" not in t
+
+
 def test_win_and_loss_rank_by_money_not_by_tiny_items(tmp_path, monkeypatch):
     # Regression: ranking by raw error difference put $5-a-year items at the top of "lost most".
     n, H = 2, 8

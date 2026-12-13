@@ -309,6 +309,9 @@ export interface ForecastSummary {
     paired: Record<string, { difference: number; ci95: number[]; relative: number }>;
     scores: Record<string, { wrmsse: number; series_scored?: number }> };
   intervals: null | { test_coverage: number; test_coverage_by_class: Record<string, number> };
+  sample_test?: null | { sample: number; sample_by_class: Record<string, number>; verdict: string; test_weeks: string[];
+    paired: Record<string, { difference: number; ci95: number[]; relative: number; series: number }>;
+    scores: Record<string, { wrmsse: number; series_scored: number }> };
 }
 
 export interface PromoEvidence {
