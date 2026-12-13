@@ -115,6 +115,13 @@ class Recorder:
                 return 1
             print("public snapshot matches the live API")
             return 0
+        if self.missing:
+            # A failed request is never added to `seen`, so its file (and, for a list, every detail page
+            # under it) would look orphaned. A transient outage must not delete public pages: keep them all.
+            if orphans:
+                print(f"pruning skipped: {len(self.missing)} request(s) failed this run, so the {len(orphans)} "
+                      f"orphan(s) above may only look unused. Rerun when every endpoint answers.")
+            return 0
         for p in orphans:
             p.unlink()
         return 0

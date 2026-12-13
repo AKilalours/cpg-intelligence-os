@@ -131,3 +131,35 @@ def test_check_mode_fails_loudly_and_writes_nothing(tmp_path):
     answer["score"] = 2
     rec, status = _run(tmp_path, c, check=True)
     assert status == 1 and rec.changed and f.read_bytes() == before
+
+
+def test_a_failed_request_prunes_nothing(tmp_path):
+    """Regression (PR #48 review): a failed request was never marked as seen, so its file and, for a list,
+    every detail page under it were pruned as orphans. A transient outage must delete nothing."""
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+    down = {"items": False}
+    app = FastAPI()
+
+    @app.get("/api/items")
+    def items():
+        if down["items"]:
+            raise HTTPException(500, "temporarily down")
+        return [1, 2]
+
+    app.get("/api/items/{i}")(lambda i: {"id": i})
+    c = TestClient(app)
+
+    def run():
+        rec = snap.Recorder(out=tmp_path, client=c)
+        for i in rec.get("/api/items", required=False) or []:
+            rec.get(f"/api/items/{i}")
+        return rec, rec.finish()
+
+    run()
+    before = sorted(p.name for p in (tmp_path / "snap").glob("*.json"))
+    assert len(before) == 3
+    down["items"] = True
+    rec, status = run()
+    assert rec.missing == ["/api/items"] and status == 0
+    assert sorted(p.name for p in (tmp_path / "snap").glob("*.json")) == before   # nothing pruned

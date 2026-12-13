@@ -2017,3 +2017,11 @@ the check would raise false alarms.
 3 minutes. Wall-clock time could not be measured end to end, because the Mac slept on battery during both
 runs (3 h 41 min and 5 h 26 min elapsed, confirmed in `pmset -g log`). Timing endpoints one by one puts an
 awake run at roughly 10 minutes, most of it 312 case-evidence requests at about 1.6 s each.
+
+**Correction found in review, before merge.** The first version of this fix introduced a new loss. A request
+that failed (non-200, or an optional endpoint that was briefly down) was never marked as seen, so its
+existing file was pruned as an orphan. If it was a list, every detail page under it went too. The old code
+never deleted anything, so a transient outage would have cost more than before. Now, if any request failed
+this run, nothing is pruned: the orphans are printed with "pruning skipped: N request(s) failed". The
+regression test records once, makes the list endpoint return 500, and asserts every file is still there; it
+fails on the first version of this fix.
