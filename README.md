@@ -36,6 +36,7 @@
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
+| Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
 | Lost sales | **50.9%** of test stock-out value found | 0.7% of real weeks flagged |
 | Promotion lift model | **not shipped**: lost to a no-lift baseline | break-even evidence shown instead |
 
@@ -427,14 +428,18 @@ than TSB, and 37% better than seasonal naive, and best in three of four demand c
 on lumpy items). AutoARIMA, AutoETS, and AutoTheta joined the comparison in decision 128, scored once on the
 same held-out weeks on the 90.0% of series with a complete recent history they need to fit at all (a series
 with a gap gets no number from them, never a zero); LightGBM beat all three by 5.3% to 7.0%, a margin whose
-confidence interval excludes zero in every case, so what ships did not change. What the development origins
+confidence interval excludes zero in every case, so what ships did not change. Prophet (decision 132) was
+scored the same way on a 3,000-series sample stratified by demand class: WRMSSE 1.264 against LightGBM's
+0.863 on the same series (paired interval excludes zero), behind exponential smoothing too, so it is shown as a
+comparison and not shipped. What the development origins
 taught, before the test: per-series best-fit selection overfits (chosen on 24 weeks per series it lost to
 using one method everywhere, 0.968 against 0.918); the gain over smoothing came from what a brand knows in
 advance (its planned price and the calendar), not from the model alone; and the more elaborate selection
 strategies were not proven better than one global model, so the simpler one ships. One function builds
 features for training and forecasting, and tests prove no future sales reach a feature. Stated: M5's weekly
-sell price stands in for a brand's promotion plan; no Prophet; a small under-forecast remains. See decisions
-103 and 128, and reports/forecast-1.1.0_test.json.
+sell price stands in for a brand's promotion plan; Prophet was run on a sample, not all series; a small
+under-forecast remains. See decisions 103, 128 and 132, and reports/forecast-1.1.0_test.json and
+reports/prophet-1.0.0_test.json.
 
 ### Promotions: will a price cut pay back? (addition 10)
 

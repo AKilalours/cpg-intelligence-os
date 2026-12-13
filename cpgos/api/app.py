@@ -667,7 +667,20 @@ def forecast_summary() -> dict:
         counts[c] = int((cls == c).sum())
     return {"version": str(d["version"]), "gbm": str(d["gbm"]), "series": int(len(d["item"])), "classes": counts,
             "stores": sorted({str(s) for s in d["store"]}), "test": test, "intervals": rep(f"{str(d['version'])}_intervals.json"),
-            "test_weeks": [str(d["weeks"][52]), str(d["weeks"][-1])], "future_weeks": [str(x) for x in d["future_weeks"][[0, -1]]]}
+            "test_weeks": [str(d["weeks"][52]), str(d["weeks"][-1])], "future_weeks": [str(x) for x in d["future_weeks"][[0, -1]]],
+            "sample_test": _sample_test(rep("prophet-1.0.0_test.json"))}
+
+
+def _sample_test(r: dict | None) -> dict | None:
+    """Prophet vs LightGBM on the stratified 3,000-series sample (docs/decisions.md 132), without the
+    per-series id list the report keeps for auditing."""
+    if r is None:
+        return None
+    keep = ("lgbm", "prophet", "ses", "seasonal_naive", "auto_arima")
+    return {"sample": r["sample"], "sample_by_class": r["sample_by_class"], "verdict": r["verdict"],
+            "test_weeks": r["test_weeks"], "paired": {"lgbm_vs_prophet": r["paired"]["lgbm_vs_prophet"]},
+            "scores": {k: {"wrmsse": r["scores"][k]["wrmsse"], "series_scored": r["scores"][k]["series_scored"]}
+                       for k in keep if k in r["scores"]}}
 
 
 @app.get("/api/forecast/find")

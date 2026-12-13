@@ -1902,3 +1902,81 @@ pull request fires both -- `push` for the commit itself, `pull_request` for the 
 red, for what GitHub's UI shows as "the same commit") have appeared on every PR in this log. `push` is now
 restricted to `branches: [main]`, so a feature-branch push triggers only `pull_request`, and a direct push
 to `main` (after a squash-merge) still runs CI once, as a post-merge sanity check.
+
+## 132. Prophet in the rolling-origin backtest, on a stratified sample: the rule before the score
+
+Prophet (`prophet==1.5.0`, released 2026-10-05; 1.6.0 was three days old when this was written and was not
+taken) is added as one more method in the same rolling-origin backtest, judged by the same code
+(`cpgos/forecast/metrics.py`, `cpgos/forecast/compare.py`). Prophet fits one Stan model per series (about
+0.16 s each on this machine), so it is run on a fixed sample, not the whole catalogue. Everything below was
+written before any Prophet forecast was scored.
+
+**The sample.** 3,000 of the 30,490 series, stratified by Syntetos-Boylan demand class
+(`metrics.demand_class`) computed on the weeks *before* the held-out test origin only. Proportional
+allocation, rounded by largest remainder: smooth 1,554, erratic 182, intermittent 1,019, lumpy 245 (all
+30,490 series fall in one of these four at that origin; none is "no sales"). Within each class, series are
+drawn without replacement with `numpy.random.default_rng(132)`. The same 3,000 series are used at every
+development origin and at the test origin, and their ids are saved in the report so the sample can be
+checked.
+
+**Prophet's settings, fixed now and not tuned on any result.** Fit on every stocked week before the origin;
+weeks an item was not stocked (NaN, `data.py`'s rule) are left out, not filled with zero. Prophet takes
+gaps natively, so unlike the ARIMA family (decision 128) it needs no complete window and every sampled
+series with at least 2 stocked weeks gets a forecast. Linear growth, default changepoint prior (0.05),
+yearly seasonality on (Prophet's default Fourier order), weekly and daily seasonality off (the data is
+weekly), no holiday or regressor terms: Prophet as it is normally used out of the box. Forecasts are
+clipped at zero. The development origins only report numbers; nothing about these settings may change
+after seeing them except to fix a bug, and any such fix gets written up here.
+
+**LightGBM's side.** The shipped model (`gbm-1.2.0`, decision 103), trained exactly as it ships, on all
+30,490 series at the test origin. It is then restricted to the 3,000 sampled series and not retrained on
+the sample. Its full-catalogue test WRMSSE has to come out at 0.8551 again (`forecast-1.1.0`), which checks
+that it is the same model and not a new fit that happens to differ.
+
+**Scoring rule.** Scored once on the held-out final 8 weeks (2016-03-28 to 2016-05-16), on the sample, with
+WRMSSE as defined in `metrics.py` (dollar weights from the last 52 training weeks, renormalised inside the
+sample). The deciding number is `compare.paired_bootstrap(rmsse_lgbm, rmsse_prophet, weights)` (2,000
+resamples, seed 0) over every sampled series where both have a real number.
+- **Prophet wins** only if LightGBM minus Prophet is positive and its 95% interval lies entirely above zero.
+  A win on a 10% sample does not change `SHIPPED` by itself: it would justify a full-catalogue Prophet run
+  under a new version before any change to what ships.
+- **LightGBM wins** if the interval lies entirely below zero. **No difference** if it straddles zero. In
+  both cases LightGBM stays, and Prophet is reported as a comparison only.
+- Also reported, with no significance claim: mean RMSSE per demand class, and seasonal naive,
+  exponential smoothing and the ARIMA family on the same sample for context.
+
+Commands: `make prophet-design` (development origins, can be rerun), `make prophet-score` (once; it
+refuses to run if `reports/prophet-1.0.0_test.json` already exists).
+
+**Development origins (reported only, settings unchanged).** Prophet's WRMSSE on the sample was 1.403, 1.261,
+1.267 and 1.344 at the four origins, against LightGBM's 0.830, 0.834, 0.824 and 0.880. The paired interval
+excluded zero in LightGBM's favour at every origin. Nothing was changed in response; the settings above went
+to the test exactly as written.
+
+**Scored once on the held-out final 8 weeks (`reports/prophet-1.0.0_test.json`).** The LightGBM check passed:
+its full-catalogue test WRMSSE reproduced 0.8551. Prophet produced a forecast for all 3,000 sampled series.
+
+| Method, same 3,000 series | WRMSSE | vs. LightGBM (paired bootstrap) |
+|---|---|---|
+| LightGBM (shipped) | **0.8630** | |
+| Exponential smoothing | 0.9087 | LightGBM lower by 0.0457 [95% CI 0.0192, 0.0753] |
+| AutoARIMA (2,698 eligible) | 0.9209 | LightGBM lower by 0.0554 [0.0300, 0.0810] |
+| **Prophet** | **1.2640** | **LightGBM lower by 0.4011, 31.7% of Prophet's error [95% CI 21.3%, 47.4%]** |
+| Seasonal naive | 1.3271 | LightGBM lower by 0.4641 |
+
+Mean RMSSE by class, Prophet vs LightGBM: smooth 1.118 vs 0.778, erratic 0.832 vs 0.671, intermittent 1.161 vs
+0.879, lumpy 1.148 vs 0.781. **Verdict: LightGBM wins.** The interval lies entirely below zero, so `SHIPPED`
+stays `"lgbm"`. Prophet loses in every demand class, and on the sample it also loses clearly to plain
+exponential smoothing, coming in only a little ahead of "same week last year". The sample's other numbers
+line up with the full-catalogue test (LightGBM 0.863 here vs 0.855 there; the ARIMA family 5% to 7% behind,
+as in decision 128), which is a sign the sample represents the catalogue fairly.
+
+Why, stated as a hypothesis and not tested here (testing it would mean reusing the test weeks): Prophet fits
+a trend with changepoints plus yearly Fourier terms to each series on its own. On short, noisy, mostly
+low-volume weekly retail series, that projects recent wiggles forward as trend and seasonality. LightGBM
+pools information across 30,490 series and gets the planned price and calendar. That matches how Prophet
+has done on M-competition-style data in published comparisons. It was not tuned here (no changepoint search,
+no holiday terms, no log transform), on purpose: the rule tested Prophet as it is normally used out of the box.
+
+Open: a tuned Prophet (changepoint prior chosen on development origins, M5 event days as holidays) would
+need its own version and its own rule; given a gap this size, it is unlikely to change the decision.
