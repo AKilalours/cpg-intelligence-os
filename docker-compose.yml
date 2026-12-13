@@ -14,5 +14,20 @@ services:
       interval: 5s
       retries: 10
 
+  # Self-hosted trace viewer for every model call (docs/decisions.md 135). Opt-in: make phoenix.
+  # Local only (127.0.0.1), its own usage telemetry off. Licence: Elastic License 2.0 (source-available).
+  phoenix:
+    image: arizephoenix/phoenix:version-22.1.0-nonroot
+    profiles: ["tracing"]
+    environment:
+      PHOENIX_WORKING_DIR: /home/nonroot/phoenix
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_ENABLE_AUTH: "false"   # loopback-only, single user, simulated data; see decisions.md 135
+    ports:
+      - "127.0.0.1:6006:6006"
+    volumes:
+      - phoenixdata:/home/nonroot   # a directory the non-root image owns, so the volume inherits it
+
 volumes:
   pgdata:
+  phoenixdata:

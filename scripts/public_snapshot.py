@@ -221,7 +221,7 @@ def main() -> int:
     # Proof and evaluation
     for p in ["/api/evaluation/latest?kind=phase2a", "/api/ingestion-runs?limit=100", "/api/evaluation/routing-history",
               "/api/evaluation/latest?kind=agent", "/api/evaluation/latest?kind=entities",
-              "/api/evaluation/latest?kind=expected_seeds", "/api/evaluation/agent-seeds"]:
+              "/api/evaluation/latest?kind=expected_seeds", "/api/evaluation/agent-seeds", "/api/releases"]:
         g(p, required=False)
 
     imgs = sorted(int(p.stem) for p in rec.seen if p.suffix == ".jpg")

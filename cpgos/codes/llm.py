@@ -60,6 +60,10 @@ def prompted(provider):
     from cpgos.llm import LLMRequest
 
     def predict(text: str) -> str | None:
-        r = provider.complete(LLMRequest(system=SYSTEM, prompt=prompt(text), temperature=0.0, max_tokens=8))
-        return parse(r.text)
+        from cpgos import tracing
+        with tracing.span("codes.classify", **{"cpgos.prompt_version": PROMPT_VERSION}) as s:
+            r = provider.complete(LLMRequest(system=SYSTEM, prompt=prompt(text), temperature=0.0, max_tokens=8))
+            out = parse(r.text)
+            tracing.annotate(s, **{"cpgos.verification.parsed": out is not None, "output.value": out})
+            return out
     return predict

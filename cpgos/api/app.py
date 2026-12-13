@@ -984,3 +984,89 @@ def agent_seeds_summary(conn: psycopg.Connection = Depends(get_conn)) -> dict | 
     b = r["body"]
     return {"report_id": r["report_id"], "created_at": r["created_at"], "agent": b["agent"], "worlds": b["worlds"],
             "all_regions": b["all_regions"]}
+
+# ---------- Releases: each model or prompt version's scores across releases (docs/decisions.md 135) ----------
+# Release numbers follow dbt's mart_eval_releases rule (within a kind, ordered by created_at then report_id;
+# tests/test_dbt.py checks the two agree). Only fields picked here reach the page: report bodies carry raw
+# model and provider ids, and the page names models generically.
+
+def _rate(d: dict | None) -> dict | None:
+    return {"value": d["rate"], "k": d["k"], "n": d["n"], "ci95": d.get("ci95")} if isinstance(d, dict) and "rate" in d else None
+
+
+def _generic(label: str) -> str:
+    """Model names as the page shows them: a local model, a fine-tuned small model."""
+    import re as _re
+    label = _re.sub(r"LoRA \S+", "fine-tuned small local model", label)
+    label = _re.sub(r"(?i)\b(qwen|llama|mistral|llava)[\w.:/-]*", "local model", label)
+    return label.replace("NB", "n-gram classifier")
+
+
+_TRACKS = [
+    ("codes", "Reason-code reader", "Macro F1 on held-out wordings (higher is better)", True,
+     lambda b: ({"value": (b.get("heldout") or {}).get("macro_f1"), "n": (b.get("heldout") or {}).get("n")},
+                _generic(b.get("reader") or "") + f" · data {str(b.get('data', '')).removeprefix('reasons-')}")),
+    ("routing_holdout", "Invoice reading policy", "Accepted fields that were right (higher is better)", True,
+     lambda b: (_rate((b.get("two_readers_only") or {}).get("accepted_correct")), b.get("policy") or "")),
+    ("cord_receipts_validation", "Receipt reader", "Receipts read exactly, every field (higher is better)", True,
+     lambda b: (_rate((b.get("local_model") or {}).get("fully_exact")), "")),
+    ("phase2a", "Deduction engine", "Valid claims wrongly disputed (lower is better)", False,
+     lambda b: (_rate((b.get("deductions") or {}).get("false_dispute")), "")),
+]
+
+
+@app.get("/api/releases")
+def releases(conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    tracks = []
+    for kind, title, metric, higher, pick in _TRACKS:
+        rows = conn.execute(
+            """SELECT report_id, code_version, created_at,
+                      row_number() OVER (ORDER BY created_at, report_id) AS release_number, body
+               FROM eval.report WHERE kind = %s ORDER BY created_at, report_id""", (kind,)).fetchall()
+        rel = []
+        for r in rows:
+            m, label = pick(r["body"])
+            if not m or m.get("value") is None:
+                continue
+            rel.append({"release": r["release_number"], "report_id": r["report_id"], "date": r["created_at"].date().isoformat(),
+                        "label": label or f"build {r['code_version']}", **m})
+        if rel:
+            tracks.append({"kind": kind, "title": title, "metric": metric, "higher_is_better": higher, "releases": rel})
+    letters = conn.execute(
+        """SELECT prompt_version, count(*) AS drafts,
+                  count(*) FILTER (WHERE jsonb_array_length(payload->'unsupported') = 0) AS passed,
+                  min(created_at)::date AS first_seen
+           FROM audit_event WHERE action = 'letter_draft' AND prompt_version IS NOT NULL
+           GROUP BY prompt_version ORDER BY prompt_version""").fetchall()
+    judge = json.loads((_REPORTS / "judge-1.0.0.json").read_text()) if (_REPORTS / "judge-1.0.0.json").exists() else None
+    by_version = ((judge or {}).get("summary", {}).get("letter", {}) or {}).get("by_prompt_version", {})
+    tracks.append({"kind": "letters", "title": "Letter drafting prompt", "higher_is_better": True,
+                   "metric": "Drafts whose every number traces to the facts (higher is better)",
+                   "releases": [{"release": i + 1, "label": r["prompt_version"].removeprefix("letter-prompt-"),
+                                 "date": r["first_seen"].isoformat(), "value": round(r["passed"] / r["drafts"], 4),
+                                 "k": r["passed"], "n": r["drafts"],
+                                 "judge_groundedness": (by_version.get(r["prompt_version"]) or {}).get("mean_groundedness"),
+                                 "judge_n": (by_version.get(r["prompt_version"]) or {}).get("n")}
+                                for i, r in enumerate(letters)]})
+    return {"tracks": tracks, "judge": _judge_summary(judge)}
+
+
+def _judge_summary(judge: dict | None) -> dict | None:
+    """The outside-judge comparison, without the quoted texts' internal recording keys."""
+    if judge is None:
+        return None
+    # The comparison was frozen and scored under letter-1.6.0; decision 136 (letter-1.7.0) added a separate
+    # labelled-amount check after it, and nothing was re-scored (decision 135).
+    out = {"version": judge["version"], "flag_below": judge["flag_below"], "kinds": {},
+           "checker": "Compared against the number checker as of letter-1.6.0; 1.7.0 also checks labelled amounts."}
+    for kind, k in judge["summary"].items():
+        out["kinds"][kind] = {v: {f: k[v][f] for f in ("n", "ours_flagged", "ours_rate", "ours_ci95", "judge_scored",
+                                                       "judge_missing", "judge_flagged", "judge_rate", "judge_ci95",
+                                                       "mean_groundedness", "planted_outcome", "judge_any_sentence_rate",
+                                                       "judge_any_sentence_n") if f in k[v]}
+                              for v in ("original", "numeric_plant", "nonnumeric_plant")}
+        out["kinds"][kind]["agreement"] = k["originals_agreement"]
+        out["kinds"][kind]["relevance"] = k["relevance"]
+        out["kinds"][kind]["disagreements"] = [{"text": d["text"], "ours_unsupported": d["ours_unsupported"],
+                                                "groundedness": d["groundedness"]} for d in k["originals_disagreements"][:6]]
+    return out

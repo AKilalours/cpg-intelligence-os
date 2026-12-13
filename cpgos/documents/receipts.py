@@ -127,6 +127,16 @@ def parse(data: dict, labels: dict) -> dict:
 
 
 def read(provider, png: bytes, iid: str, labels: dict) -> tuple[dict | None, dict]:
+    """Traced (docs/decisions.md 135): parsed or not, and which totals conflicted."""
+    from cpgos import tracing
+    with tracing.span("receipt.read", **{"cpgos.image_id": iid}) as s:
+        body, meta = _read(provider, png, iid, labels)
+        tracing.annotate(s, **{"cpgos.error": meta.get("error"), "cpgos.verification.parsed": body is not None,
+                               "cpgos.verification.conflicts": body["conflicts"] if body else None})
+        return body, meta
+
+
+def _read(provider, png: bytes, iid: str, labels: dict) -> tuple[dict | None, dict]:
     req = LLMRequest(system=SYSTEM, prompt=PROMPT, images=[png], image_ids=[iid], json_schema=SCHEMA, max_tokens=1500)
     try:
         r = provider.complete(req)

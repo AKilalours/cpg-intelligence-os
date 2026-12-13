@@ -1,0 +1,5 @@
+# TruLens judge environment (.venv-evals; make evals-setup): kept out of the app's lock (docs/decisions.md 135).
+# Lock: make evals-lock
+trulens-core==2.16.0
+trulens-feedback==2.16.0
+trulens-providers-litellm==2.16.0

@@ -251,6 +251,18 @@ def _finalize(f: Finding, c: dict, action: str, why: str, request_doc: str | Non
 
 
 def _one_model(t: Tools, did: int, provider: Provider, retriever: Retriever) -> Finding:
+    """One claim, traced as a parent span over every model step (docs/decisions.md 135)."""
+    from cpgos import tracing
+    with tracing.span("agent.claim", kind="AGENT", **{"cpgos.agent_version": MODEL_AGENT_VERSION,
+                                                       "cpgos.deduction_id": did}) as s:
+        f = _one_model_steps(t, did, provider, retriever)
+        tracing.annotate(s, **{"cpgos.claim_number": f.claim_number, "cpgos.engine_verdict": f.engine_verdict,
+                               "cpgos.action": f.action, "cpgos.tool_calls": [c["tool"] for c in f.tool_calls],
+                               "cpgos.steps": len(f.tool_calls), "output.value": f.reason})
+        return f
+
+
+def _one_model_steps(t: Tools, did: int, provider: Provider, retriever: Retriever) -> Finding:
     c, e = t.claim(did), t.engine_assessment(did)
     verdict, rule, ev = e["verdict"], e["rule"], e["evidence"] or {}
     f = Finding(did, c["claim_number"], verdict, rule, "accept", "", Decimal(e["recoverable_amount"]))

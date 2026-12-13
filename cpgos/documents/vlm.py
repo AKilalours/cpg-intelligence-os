@@ -78,7 +78,18 @@ def image_id(source_sha256: str, scale: float = 1.0) -> str:
 
 
 def extract(provider: Provider, image_bytes: bytes, image_id: str | None = None) -> tuple[list[Extraction], dict]:
-    """All header fields from one page image, typed. Returns (extractions, call metadata)."""
+    """All header fields from one page image, typed. Returns (extractions, call metadata). Traced
+    (docs/decisions.md 135): which fields came back and which failed typing."""
+    from cpgos import tracing
+    with tracing.span("invoice.read", **{"cpgos.prompt_version": PROMPT_VERSION, "cpgos.image_id": image_id}) as s:
+        exs, meta = _extract(provider, image_bytes, image_id)
+        tracing.annotate(s, **{"cpgos.verification.parsed_json": meta.get("parsed_json"), "cpgos.error": meta.get("error"),
+                               "cpgos.fields_returned": sum(e.value is not None for e in exs),
+                               "cpgos.verification.fields_untyped": [e.field_name for e in exs if not e.signals.get("typed", True)]})
+        return exs, meta
+
+
+def _extract(provider: Provider, image_bytes: bytes, image_id: str | None = None) -> tuple[list[Extraction], dict]:
     req = LLMRequest(system=SYSTEM, prompt=PROMPT, images=[image_bytes], image_ids=[image_id] if image_id else [],
                      json_schema=SCHEMA, max_tokens=700)
     try:
