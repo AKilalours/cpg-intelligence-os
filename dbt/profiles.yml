@@ -1,0 +1,15 @@
+# Connection details come from CPGOS_DATABASE_URL via cpgos/analytics.py, which sets these variables for
+# the dbt process only; nothing here is a secret. dbt switches to cpgos_analytics after connecting.
+cpgos:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('CPGOS_DBT_HOST') }}"
+      port: "{{ env_var('CPGOS_DBT_PORT', '5432') | int }}"
+      user: "{{ env_var('CPGOS_DBT_USER') }}"
+      password: "{{ env_var('CPGOS_DBT_PASSWORD', '') }}"
+      dbname: "{{ env_var('CPGOS_DBT_DBNAME') }}"
+      schema: analytics_staging
+      role: cpgos_analytics
+      threads: 4

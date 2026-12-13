@@ -1,0 +1,23 @@
+# Analytics models over the existing database (docs/decisions.md 134). Run with: make dbt
+name: cpgos
+version: "1.0.0"
+profile: cpgos
+config-version: 2
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false   # no telemetry leaves this machine or CI
+
+models:
+  cpgos:
+    staging:
+      +schema: analytics_staging
+      +materialized: view
+    marts:
+      +schema: analytics_marts
+      +materialized: table

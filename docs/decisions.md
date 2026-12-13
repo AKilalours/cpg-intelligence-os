@@ -2025,3 +2025,82 @@ never deleted anything, so a transient outage would have cost more than before. 
 this run, nothing is pruned: the orphans are printed with "pruning skipped: N request(s) failed". The
 regression test records once, makes the list endpoint return 500, and asserts every file is still there; it
 fails on the first version of this fix.
+
+## 134. dbt over the existing database: models, tests, and the role it runs as, decided before building
+
+dbt-core with dbt-postgres models the data that is already in Postgres. Nothing new is loaded, and no
+existing table, view or migration-owned object is changed. The project is in `dbt/`.
+
+**Runs as its own role, enforced by the database.** A new role, `cpgos_analytics` (migration 0025),
+can read only the ledger tables the models use (trading partners, invoices, payments, remittance lines,
+cash applications, deduction codes, deductions, deduction assessments, investigation cases, audit events,
+`world_clock`) plus `eval.report`, the published scored reports. It can create objects only in two schemas of
+its own, `analytics_staging` and `analytics_marts`. It gets nothing in the `evidence` schema (the hidden
+damage overlay) and nothing in `eval.gt_*` or the document gold tables (verified labels). It has no write
+on any ledger table. dbt connects as the project user and switches to this role (`role:` in the profile,
+the same `SET ROLE` mechanism the agent uses), so a model that reached for verified labels or tried to write
+a ledger row would fail on a permission error, not on review. A test asserts exactly that.
+
+**Staging (views, `analytics_staging`)**: one model per source table, renamed and typed but not filtered:
+`stg_invoices`, `stg_payments`, `stg_remittance_lines`, `stg_cash_applications`, `stg_deduction_codes`,
+`stg_deductions`, `stg_deduction_assessments`, `stg_investigation_cases`, `stg_agent_recommendations` and
+`stg_human_decisions` (both from `audit_event`), and `stg_eval_reports`.
+
+**Marts (tables, `analytics_marts`)**:
+- `fct_remittance_lines`: one row per remittance line, with what was applied to it by status and method,
+  and what is still unapplied.
+- `fct_deductions`: one row per claim, with its code family, the latest engine assessment, and the latest
+  investigation case with the agent's recommendation and any human decision. "Latest" uses exactly the
+  rule the app uses (`cpgos/agent/cases.py` `_LATEST`: highest `case_id` per claim, highest
+  `audit_event_id` per case; for assessments, highest `assessment_id` per claim), so the mart and the
+  review queue cannot disagree. A pytest check compares the two on the same database.
+- `mart_deductions_by_family`: claims, dollars and recoverable dollars by code family and engine verdict.
+- `mart_eval_releases`: every scored report by kind, with its release number within that kind (ordered
+  by time) and whether it is the latest. These are the "evaluation metrics": the history of every
+  version that was scored, which the Releases page in PR C will read.
+
+**dbt tests**: `unique` and `not_null` on every model's key; `relationships` from each foreign key to its
+staging parent (cash application to invoice and to remittance line, remittance line to payment, deduction
+to code, assessment to deduction, case to deduction, mart rows to their staging rows); `accepted_values`
+on every status, method, verdict and code-family column, copied from the CHECK constraints in the
+migrations (a test that disagrees with the schema is a finding about one or the other); and two singular
+tests: claims and dollars in `mart_deductions_by_family` add up exactly to `stg_deductions`, so the joins
+neither drop nor double-count a claim, and `fct_remittance_lines` has exactly one row per remittance line.
+
+**The rule in place of "scored once"**: these tests are written from the schema and the app's own rules,
+then run once on the real database. A test that fails on real data is reported as a finding and
+investigated, not loosened until it passes.
+
+**CI**: CI's Postgres has no M5 data, so a pytest test builds a throwaway database the way every other
+database test does (migrate, build a small seeded ledger, run the investigation), then runs `dbt build`
+against it as `cpgos_analytics` and requires every model and test to pass. It runs inside the existing
+backend job on Python 3.10 and 3.12, with no new CI service. **Lineage**: `docs/dbt.md` holds the lineage
+graph as a Mermaid diagram generated from dbt's own manifest (`make dbt-docs`). A test regenerates it
+and fails if the committed diagram has drifted from the models.
+
+Versions: `dbt-core` and `dbt-postgres` pinned to releases at least two weeks old at the time of writing.
+
+**Built and run once on the real database.** 16 models (12 staging views, 4 mart tables) and 107 dbt tests:
+16 unique, 52 not_null, 19 relationships, 17 accepted_values, 3 singular. Lineage is in `docs/dbt.md`.
+
+**A modelling bug found while building, before the first commit.** The first full run passed all 106 tests
+that existed then, which was a reason to check the numbers, not to stop. `fct_remittance_lines` labelled 312
+lines "unmatched" with unapplied cash of **-$38,091.40**. All 312 were the lines a retailer uses to take a
+deduction: negative net, no gross, each one referenced by a claim. They are the claim, not cash waiting to be
+applied, and calling them unmatched would have told a reader $38K of cash needed matching. Fix: a line a
+claim points at gets the state `deduction` and contributes nothing to unapplied cash. The test that would
+have caught it, `assert_unapplied_cash_is_never_negative`, was added first and failed on exactly those 312
+rows; it passes after the fix. Real database now: 875 lines approved, 109 proposed, 312 deduction lines,
+0 unmatched.
+
+**The marts agree with the app.** On the real database, `fct_deductions` and the review queue
+(`cases.queue`) hold the same 312 cases with the same agent action and engine verdict, 312 of 312.
+`tests/test_dbt.py` checks the same agreement on a freshly built ledger in CI.
+
+**Dependency choice, changed from the plan.** dbt is in its own environment (`.venv-dbt`,
+`requirements-dbt.lock`, 67 pins resolved no later than 2026-11-29), not in `requirements.lock`. Putting it
+in the app's lock pulled in about 50 packages the app never imports (a metrics engine, protobuf, a
+usage-telemetry client) and forced python-dateutil from 4.0.0 down to 2.9 on Python 3.12. dbt's anonymous
+usage tracking is switched off both in `dbt_project.yml` and in the environment `cpgos/analytics.py` sets.
+CI installs `.venv-dbt` in the backend job and sets `CPGOS_REQUIRE_DBT=1`, so a missing dbt fails the build
+instead of skipping. `pip-audit` covers both lockfiles.

@@ -29,6 +29,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       CPGOS_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      CPGOS_REQUIRE_DBT: "1"   # tests/test_dbt.py fails, never skips, if dbt is missing (docs/decisions.md 134)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v7
@@ -36,6 +37,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr   # real-OCR test runs, not skips
       - run: pip install -r requirements.lock && pip install --no-deps -e .
+      - run: python -m venv .venv-dbt && .venv-dbt/bin/pip install -q -r requirements-dbt.lock   # dbt in its own env
       - run: pytest
 
   security-audit:
@@ -46,7 +48,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install pip-audit && pip-audit -r requirements.lock
+      - run: pip install pip-audit && pip-audit -r requirements.lock && pip-audit -r requirements-dbt.lock
       - uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc

@@ -1,0 +1,4 @@
+# dbt runs in its own environment (.venv-dbt; make dbt-setup): the app never imports it, and keeping it out
+# of requirements.lock leaves the app's pins untouched (docs/decisions.md 134). Lock: make dbt-lock
+dbt-core==1.12.7
+dbt-postgres==1.11.0

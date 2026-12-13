@@ -1,0 +1,22 @@
+version: 2
+sources:
+  - name: ledger
+    schema: public
+    description: The operating ledger. Read only; cpgos_analytics has no write on any of it.
+    tables:
+      - name: trading_partner
+      - name: invoice
+      - name: payment
+      - name: remittance_line
+      - name: cash_application
+      - name: deduction_code
+      - name: deduction
+      - name: deduction_assessment
+      - name: investigation_case
+      - name: audit_event
+      - name: world_clock
+  - name: eval
+    schema: eval
+    description: Published scored reports only. The verified-label tables in this schema are not granted.
+    tables:
+      - name: report

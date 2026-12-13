@@ -1,0 +1,300 @@
+version: 2
+models:
+- name: stg_trading_partners
+  description: Retailers and distributors.
+  columns:
+  - name: partner_id
+    data_tests:
+    - unique
+    - not_null
+  - name: partner_type
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - retailer
+          - distributor
+- name: stg_invoices
+  description: Invoices the brand issued.
+  columns:
+  - name: invoice_id
+    data_tests:
+    - unique
+    - not_null
+  - name: partner_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_trading_partners')
+          field: partner_id
+  - name: invoice_status
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - partially_paid
+          - paid
+          - disputed
+          - written_off
+- name: stg_payments
+  description: Payments received from trading partners.
+  columns:
+  - name: payment_id
+    data_tests:
+    - unique
+    - not_null
+  - name: partner_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_trading_partners')
+          field: partner_id
+- name: stg_remittance_lines
+  description: Lines of a payment's remittance advice.
+  columns:
+  - name: remittance_line_id
+    data_tests:
+    - unique
+    - not_null
+  - name: payment_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_payments')
+          field: payment_id
+  - name: net_amount
+    data_tests:
+    - not_null
+- name: stg_cash_applications
+  description: Cash applied from a remittance line to an invoice.
+  columns:
+  - name: cash_application_id
+    data_tests:
+    - unique
+    - not_null
+  - name: remittance_line_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_remittance_lines')
+          field: remittance_line_id
+  - name: invoice_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_invoices')
+          field: invoice_id
+  - name: method
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - exact
+          - rule
+          - model
+          - human
+  - name: application_status
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - proposed
+          - approved
+          - rejected
+          - reversed
+- name: stg_deduction_codes
+  description: A partner's published deduction codes.
+  columns:
+  - name: deduction_code_id
+    data_tests:
+    - unique
+    - not_null
+  - name: code_family
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - promotion
+          - pricing
+          - shortage
+          - compliance
+          - spoils_returns
+          - adjustment
+          - other
+- name: stg_deductions
+  description: Deduction claims (every column except the true store).
+  columns:
+  - name: deduction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: partner_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_trading_partners')
+          field: partner_id
+  - name: deduction_code_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_deduction_codes')
+          field: deduction_code_id
+  - name: remittance_line_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_remittance_lines')
+          field: remittance_line_id
+  - name: invoice_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_invoices')
+          field: invoice_id
+  - name: ledger_status
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - investigating
+          - valid_accepted
+          - disputed
+          - recovered
+          - denied
+          - written_off
+          - expired
+- name: stg_deduction_assessments
+  description: Every engine assessment of a claim, all versions.
+  columns:
+  - name: assessment_id
+    data_tests:
+    - unique
+    - not_null
+  - name: deduction_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_deductions')
+          field: deduction_id
+  - name: verdict
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - valid
+          - invalid
+          - partially_valid
+          - needs_evidence
+  - name: recoverable_amount
+    data_tests:
+    - not_null
+- name: stg_investigation_cases
+  description: Investigation cases.
+  columns:
+  - name: case_id
+    data_tests:
+    - unique
+    - not_null
+  - name: deduction_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_deductions')
+          field: deduction_id
+  - name: case_type
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - deduction
+          - unmatched_cash
+          - forecast_anomaly
+          - promotion_review
+  - name: case_status
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - awaiting_evidence
+          - awaiting_approval
+          - closed
+- name: stg_agent_recommendations
+  description: The agent's recommendation on each case, every version.
+  columns:
+  - name: audit_event_id
+    data_tests:
+    - unique
+    - not_null
+  - name: case_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_investigation_cases')
+          field: case_id
+  - name: agent_action
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - accept
+          - dispute
+          - request
+- name: stg_human_decisions
+  description: A person's decision on a case.
+  columns:
+  - name: audit_event_id
+    data_tests:
+    - unique
+    - not_null
+  - name: case_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_investigation_cases')
+          field: case_id
+  - name: human_action
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - approve
+          - dispute
+          - accept
+          - request_sent
+- name: stg_eval_reports
+  description: Published scored reports (not the verified labels they were scored against).
+  columns:
+  - name: report_id
+    data_tests:
+    - unique
+    - not_null
+  - name: kind
+    data_tests:
+    - not_null
+  - name: code_version
+    data_tests:
+    - not_null
