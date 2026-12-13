@@ -10,12 +10,12 @@ const GREEN = "#609D7B", RED = "#B3402F", INK = "#1F2A24", FOREST = "#28543E";
 const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
 const money = (x: number) => `${x < 0 ? "-" : ""}$${Math.abs(Math.round(x)).toLocaleString()}`;
+// Cuts within this many points of the chosen depth count as "near" it (shown on the page; issue #50).
+const BAND = 0.025;
 // Units needed to keep profit flat when the price drops by d at a margin m (of the regular price).
 const breakEven = (d: number, m: number) => (m > d ? d / (m - d) : Infinity);
 // Floating point: 0.2 / (0.3 - 0.2) is 2.0000000000000004, so a lift of exactly 2.0 read as "short of
 // break-even" while the profit change showed $0. Compare with a tolerance everywhere a verdict is drawn.
-// Cuts within this many points of the chosen depth count as "near" it (shown on the page; issue #50).
-const BAND = 0.025;
 const pays = (lift: number, d: number, m: number) => lift >= breakEven(d, m) - 1e-9;
 
 function Slider({ label, value, set, min, max, step, show }: { label: string; value: number; set: (v: number) => void; min: number; max: number; step: number; show: string }) {
@@ -182,6 +182,12 @@ export function PromoPlanner({ initial, items, series }: { initial: PromoEvidenc
             <span><span className="mr-1 inline-block h-0.5 w-5 align-middle" style={{ background: FOREST }} />break-even</span>
             <span>tap a dot to simulate that item</span>
           </div>
+          <p className="mt-2 text-xs text-muted">
+            Paid back: the promoted week sold enough extra units that profit was at least what a normal week earns at your
+            margin (lift ≥ cut ÷ (margin − cut)). Each dot is one real week of one item at a price below its usual
+            price. Deep cuts are often clearance of items being dropped, so their payback rate says less about a
+            planned promotion.
+          </p>
         </div>
         <div className="space-y-3">
           <div className="rounded-2xl border border-rule bg-sheet p-5 text-center">

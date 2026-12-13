@@ -42,3 +42,9 @@ export function focusFrom(search: string): { item: string; store: string } | nul
   return item && store && /^[A-Z0-9_]{1,40}$/.test(item) && /^[A-Z]{2}_\d{1,2}$/.test(store) ? { item, store } : null;
 }
 export const focusQuery = (item: string, store: string) => `?item=${encodeURIComponent(item)}&store=${encodeURIComponent(store)}`;
+
+// The workspace picker opens by itself only on the home page. Someone arriving through a link to a specific page
+// or item came for that page: a modal over it blocked every task link on first visit (tester report, issue #50).
+export function autoOpenPicker(path: string, search: string, hasRole: boolean): boolean {
+  return !hasRole && (path === "/" || path === "") && (search === "" || search === "?");
+}

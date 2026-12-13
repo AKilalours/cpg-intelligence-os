@@ -2318,3 +2318,28 @@ tracing and judge work still in progress on its own branch.)
 
 Left for the next parts of issue #50: clarity (part 2), missing evidence (part 3), and the lost-sales question
 about store-wide zero weeks (part 4: that changes a scored model, so it gets its own rule before any rescoring).
+
+## 137. The first tester's report, part 2: what was confusing (issue #50)
+
+Wording and interaction only. No number and no scored result changes.
+
+- **The workspace picker covered every deep link on a first visit.** It opened whenever no workspace was
+  saved, on any page, so a task link landed under a modal. It now opens by itself only on the home page with
+  no query string (`autoOpenPicker` in `web/lib/journey.ts`, tested). The "Choose workspace" button in the nav
+  is always there.
+- **Lost sales rounded every cell to $K**, so twelve cells all read "$5K". The hover readout and each cell's
+  label now give whole dollars, and a "Worst week" button above the grid opens the largest cell: WI_2, week of
+  2015-06-01, $5,326, the week the tester found by reading the page data (`worstCell`, tested).
+- **"Weighted error" and "combo" were never defined.** Planning now states that weighted error is WRMSSE: each
+  item's miss scaled by how much its own sales move week to week, averaged by dollar weight, where 1.0 is a miss
+  as large as repeating last week's sales was in the earlier weeks. "combo" is labelled as the plain average of
+  smoothing, TSB and LightGBM.
+- **"Paid back" was not defined.** Promotions now states it: the promoted week sold enough extra units that
+  profit at least matched a normal week at the chosen margin (lift ≥ cut ÷ (margin − cut)). It also says deep
+  cuts are often clearance, so their payback rate says less about a planned promotion. (The ±2.5-point
+  grouping was labelled in part 1.)
+- **It was not obvious that a whole investigation row opens the case.** Rows now underline the claim number
+  on hover and end in an open arrow.
+- **Decision buttons looked live in the read-only public copy.** In the public copy only, each decision panel
+  (case, cash matching, deadline board) now says the buttons only show what a reviewer would do and that
+  nothing is recorded. A running installation shows no such note.

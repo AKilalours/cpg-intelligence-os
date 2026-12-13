@@ -49,9 +49,9 @@ export function CaseQueue({ rows }: { rows: CaseRow[] }) {
         {list.slice(0, shown).map((r, i) => (
           <li key={r.case_id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}>
             <Link href={`/investigation/${r.case_id}`}
-                  className="grid grid-cols-[1fr_auto] items-center gap-4 px-5 py-4 hover:bg-paper md:grid-cols-[10rem_1fr_8rem_11rem]">
+                  className="group grid grid-cols-[1fr_auto] items-center gap-4 px-5 py-4 hover:bg-paper md:grid-cols-[10rem_1fr_8rem_11rem_1.5rem]">
               <span>
-                <span className="font-semibold">{r.claim_number}</span>
+                <span className="font-semibold group-hover:underline">{r.claim_number}</span>
                 <span className="block text-xs text-muted">{r.code} · {r.raw_reason}</span>
                 <span className={`mt-1 inline-block whitespace-nowrap rounded px-1.5 text-[11px] ${r.window_open ? "bg-forest text-white" : "bg-paper text-muted"}`}>
                   {r.window_open ? `open until ${r.dispute_deadline}` : "window closed"}
@@ -67,6 +67,8 @@ export function CaseQueue({ rows }: { rows: CaseRow[] }) {
                   ? <span className="rounded-full bg-paper px-3 py-1 text-xs">{r.human_action.replace("case_", "").replace("_", " ")} · {r.reviewer}</span>
                   : <span className={`rounded-full px-3 py-1 text-xs font-semibold ${ACTION[r.agent_action].cls}`}>{ACTION[r.agent_action].label}</span>}
               </span>
+              {/* The whole row opens the case; say so (tester report, issue #50). */}
+              <span aria-hidden="true" className="hidden text-right text-lg text-muted group-hover:text-forest md:block">›</span>
             </Link>
           </li>
         ))}
