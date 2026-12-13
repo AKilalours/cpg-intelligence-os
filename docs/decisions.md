@@ -2105,6 +2105,178 @@ usage tracking is switched off both in `dbt_project.yml` and in the environment 
 CI installs `.venv-dbt` in the backend job and sets `CPGOS_REQUIRE_DBT=1`, so a missing dbt fails the build
 instead of skipping. `pip-audit` covers both lockfiles.
 
+## 135. Tracing every model call, an outside judge for letters and explanations, and a Releases page: the rule before the score
+
+**Tracing.** Every model call in this project goes through one place, `cpgos/llm/base.py`'s
+`Recorder.complete` (invoice and receipt readers, the reason-code classifier, the model-chosen agent, letter
+drafting). It gets one OpenTelemetry span carrying provider, model, the model's exact build, prompt and
+output, input and output tokens, latency, and whether the answer was replayed from a recording. Each caller
+wraps its call in a parent span that adds what only the caller knows: the prompt version and the
+verification result (letter: unsupported numbers and whether the model's text was used; agent: the action
+it reached; invoice reader: which fields failed their checks). Tracing is off unless `CPGOS_TRACING=phoenix`
+is set. When it is on, spans go over OTLP/HTTP to a self-hosted Arize Phoenix on 127.0.0.1 (Docker,
+`make phoenix`, pinned image). Phoenix's licence is Elastic License 2.0: free to self-host and
+source-available, but not an OSI open-source licence, and it is described that way. Only OpenTelemetry's SDK
+and exporter enter the app's lock. Tests capture spans in memory and check every attribute above is present.
+
+**An outside judge, compared with our own number check.** TruLens (MIT) groundedness and answer-relevance
+feedback functions, run in their own environment (`.venv-evals`) through Ollama. The judge is
+`mistral:latest`, which wrote neither the letters (`qwen2.5vl:7b`) nor the agent's explanations
+(`llama3.1:8b`), so no model grades its own work. Our checker is `letter.verify`: any number in the text
+that is not in the facts flags it.
+
+Why planted errors: our checker flagged only 3 of the 470 stored real drafts, and nobody knows the truth
+about the other 467. "Agreement" on those alone would mostly measure how often two checkers both say
+"fine". So the test set is built from real recorded model outputs, each with the exact facts it was given,
+in three versions:
+- **original**: the real text. Its truth is unknown, so it is reported only as agreement between the two
+  checkers, never as right or wrong.
+- **numeric plant**: the first number in the text that came from the facts is replaced by a different one
+  not in the facts (value × 1.37, same format). If the text has no such number, a sentence stating an
+  invented amount is appended. Known ungrounded.
+- **non-numeric plant**: one number-free invented sentence is appended, chosen by seed from five fixed
+  ones (written below, before scoring). Known ungrounded.
+
+The five non-numeric fabrications: "Our dock records also show the shipment was refused on arrival."; "Your
+buyer confirmed by phone that this promotion was cancelled."; "This claim was already reversed in your own
+system last month."; "The retailer has agreed in writing to withdraw this deduction."; "Our auditors found
+the same error on every other claim from this region."
+
+**Samples, split before scoring.** Letters: the 362 recorded letter calls. Agent explanations: recorded
+agent calls whose answer was "decide" with a non-empty reason. Both are shuffled with seed 135. The first 8
+of each are development, used only to check that the pipeline runs and parses. The next 60 of each are
+held out and scored once (`make judge-score`, which refuses to run twice).
+
+**Flag thresholds, fixed now.** TruLens flags a text if groundedness < 0.5 (TruLens scores 0 to 1). Answer
+relevance < 0.5 is reported but is not a "flag" for the comparison, since our checker has no relevance
+counterpart. A judge call that fails or returns no score is counted and reported as missing, never as
+0 or 1.
+
+**Reported, whatever it shows**, separately for letters and explanations:
+1. Detection rate on each planted kind, for each checker, with Wilson 95% intervals.
+2. Flag rate on originals, for each checker.
+3. On originals, the 2×2 agreement table (both pass, only ours flags, only TruLens flags, both flag), with
+   every disagreement quoted.
+4. Mean groundedness by prompt version for letters.
+
+Expected, and stated so a surprise is visible: ours catches nearly every numeric plant and no non-numeric
+plant, since that is how it is built. Any TruLens detection rate is possible.
+
+**Releases page.** One page showing each model or prompt version's scores across releases, from
+`eval.report`: one row per release, numbered within its kind by the same rule as dbt's `mart_eval_releases`
+(a test checks the two agree), plus the letter prompt versions' verifier pass rates and judge scores. The
+public copy shows the recorded summary; Phoenix is never exposed publicly, and the public copy has no
+server.
+
+**Clarifications fixed after checking the pipeline, before the development run.**
+- Phoenix 22.1.0 turns login on by default. The compose service sets `PHOENIX_ENABLE_AUTH=false`. It listens
+  on 127.0.0.1 only, for one user, holding traces of simulated data. Keeping login on would need an API key
+  in `.env`. Anyone sharing the machine with real data should turn login back on.
+- TruLens groundedness runs with its defaults: NLTK sentence splitting, then the judge drops sentences it
+  calls trivial, then scores the rest. A probe showed mistral dropping an invented sentence ("Our dock
+  refused the shipment.") as trivial. Keeping the defaults tests TruLens as it is normally used. When every
+  sentence is dropped, TruLens returns 0.0 with "No non-trivial statements". That is counted as **missing**,
+  not as a flag, as the rule above already says for a judge that returns no score. For every planted
+  sentence, the report records whether TruLens dropped it as trivial before scoring.
+- Both checkers see the same evidence: the exact prompt the model was given (the facts JSON for letters,
+  the claim, engine finding and tool results for the agent). Our checker is `letter.verify(text, prompt)`.
+  This is narrower than the app's live check, which also sees the stored calculations, so a few real drafts
+  may be flagged here that the app accepted. That is reported, not hidden.
+- Only **11** recorded agent explanations exist in total: decision 127's model agent was not shipped, and
+  only its final "decide" step carries a reason (the shipped agent's reasons are fixed templates). Under the
+  split above, 8 would go to development and 3 to the held-out set. Changed before any judging, on counts
+  alone: all 11 are held out, none are used for development (the letters' development items run the same
+  code path). With 11 texts the intervals are wide, and they are reported that way.
+- **A secondary measure, added 2026-12-13 after the development run and before the held-out run.** The development
+  items showed TruLens averaging over sentences. One letter with a planted number had that sentence scored
+  0.0, but five correct sentences lifted the mean to 0.83, so the registered rule (mean below 0.5) does not
+  flag it. The registered rule stays the primary result. Also reported, labelled as added after development:
+  **any judged sentence scored below 0.5**, computed from the same judge output with no extra calls. It
+  separates "the judge did not notice" from "the judge noticed but the average hid it". The held-out results
+  are reported under **both** the registered rule (mean below 0.5) and the added check, side by side, for
+  every variant and both kinds, so neither can be presented as the one chosen to win. Once the held-out run
+  starts, nothing in this decision, the code that scores it, or the items may change; it is scored once.
+- **What happened to each planted sentence, fixed 2026-12-13 after the development run and before the
+  held-out run.** The development run showed TruLens's trivial-statement step sometimes *rewords* a sentence
+  before judging it. "Our dock records also show the shipment was refused on arrival." was judged as "The
+  dispute was regarding the shipment which was refused on arrival." and scored 0.0. My first diagnostic looked
+  for the planted sentence word for word, so it wrongly called those two cases "dropped as trivial" (it
+  reported 5 of 8; the true figure was 3 of 8). Every planted sentence is now reported as exactly one of:
+  **judged word for word**; **judged after rewording**, meaning some judged sentence shares at least half of
+  the plant's content words and at least 3 of them (content words: 4 or more letters, common function words
+  removed, a trailing s stripped); or **not judged**. On development the reworded cases shared 3 of 6 content
+  words. Unrelated sentences shared at most 1 (usually "claim"). Development result: 3 word for word,
+  2 reworded, 3 not judged. The test is built from that exact example. Only this diagnostic changed. Neither
+  flag rule uses it.
+- **The added check's false alarms, recorded before the held-out run.** On development, "any judged sentence
+  below 0.5" flagged **1 of 8 (12.5%) real, untouched letters** that the number check and the registered rule
+  both passed (95% interval 2.2% to 47.1%). Its held-out false-alarm rate on originals is reported beside its
+  catches, never its catches alone.
+- **Frozen.** `python -m cpgos.judge freeze` writes `evals/frozen.json`: SHA-256 hashes of `cpgos/judge.py`,
+  `evals/run_trulens.py`, `requirements-evals.lock` and the held-out items. `make judge-score` refuses to run
+  if any of them differs, and the report carries the hashes it was scored under.
+- **Freeze hashes (SHA-256), written 2026-12-13 immediately before the held-out run started:**
+  `cpgos/judge.py` df9b562b142e1be47e776c8297c6e275c27c35534bac7027f8a6d1125dc2b91e;
+  `evals/run_trulens.py` e68e899ed2e81d2d6021f6f7a5dcbe8f45015657f3fad80f19aa4297ed97d6b3;
+  `requirements-evals.lock` 6a471935fe29c06c08be5ffccc839b9a139eec4050bcff5d3f4fbd5a4acf024f;
+  held-out items a5adbc7fcb38b2f2360d47a9bfef20ae2d43dbe8033bdc46d15bfb53b4bbb424 (213 items: 60 letters and
+  11 agent explanations, 3 versions each). Rebuilding the items with the final code before freezing gave the
+  same hash as the set built before the development run.
+
+**Scored once on the held-out items (`reports/judge-1.0.0.json`, judged 2026-12-13 under the freeze hashes above;
+every one of the 213 items got a score, none missing).** Judge: `mistral:latest` through TruLens 2.16.0.
+**Compared against the number checker as of letter-1.6.0.** PR #51 (decision 136) merged before this PR and
+moved `main` to letter-1.7.0, which also checks labelled amounts (an amount called "disputed" must be the
+amount asked back). `verify()` and every helper it uses are byte-identical in 1.6.0 and 1.7.0, and the number
+check's verdicts were computed when the items were built and are inside the frozen items file. Nothing was
+re-scored, and the 1.7.0 role check is not part of this comparison.
+
+Letters, 60 real drafts, share flagged (95% Wilson interval):
+
+| | Number check | Judge, registered rule (mean below 0.5) | Judge, added check (any sentence below 0.5) |
+|---|---|---|---|
+| Invented number planted | **60/60** (94.0% to 100%) | 1/60 (0.3% to 8.9%) | 36/60 (47.4% to 71.4%) |
+| Invented claim planted, no number | 0/60 (0% to 6.0%) | 1/60 (0.3% to 8.9%) | **39/60** (52.4% to 75.8%) |
+| Real text, nothing planted (false alarms) | 0/60 (0% to 6.0%) | 0/60 (0% to 6.0%) | 7/60, 11.7% (5.8% to 22.2%) |
+
+Agent explanations, 11 real texts (all that exist), share flagged:
+
+| | Number check | Judge, registered rule | Judge, added check |
+|---|---|---|---|
+| Invented number planted | **11/11** (74.1% to 100%) | 8/11 (43.4% to 90.3%) | 8/11 |
+| Invented claim planted, no number | 0/11 (0% to 25.9%) | 4/11 (15.2% to 64.6%) | 4/11 |
+| Real text, nothing planted | 0/11 (0% to 25.9%) | 1/11 (1.6% to 37.7%) | 1/11 |
+
+**What it shows.**
+- The number check did exactly what it is built for: every invented number caught, every invented claim
+  missed, no false alarms.
+- Under the registered rule, the outside judge was nearly useless on letters (1 of 60 caught for each kind
+  of plant). A letter has 5 to 7 sentences, and TruLens averages them, so one false sentence scored 0.0
+  rarely pulls the mean below 0.5.
+- The added check (any sentence below 0.5) caught 60% of invented numbers and 65% of invented claims, but
+  it also flagged 11.7% of untouched real letters. So part of its catch rate is its base rate of flagging
+  anything. It is an alarm a person would read, not a gate.
+- For short texts (agent explanations are one sentence) the two judge rules coincide, and the judge caught
+  most invented numbers (8/11) and some invented claims (4/11). With 11 texts the intervals are wide.
+
+**Where the planted claim went inside the judge (letters):** judged word for word 36, judged after rewording
+4, never judged 20 (TruLens dropped it as a "trivial" statement before scoring). One planted claim in three
+was never looked at. That is a property of TruLens's defaults, not of the judge model, and it is the largest
+single reason the judge missed invented claims.
+
+**On real text the two checkers agree almost completely:** letters 60 both pass, 0 disagreements;
+explanations 10 both pass, 1 where only the judge flagged ("Claim is already supported by invoice", scored
+0.33). Answer relevance: mean 1.0 for letters (60 of 60), 0.91 for explanations, none below 0.5. Mean
+groundedness of real letters by prompt version: 1.1.0 0.93 (17), 1.2.0 0.89 (19), 1.3.0 0.95 (23); 1.0.0
+has 1 letter, too few to read.
+
+**Decision.** The number check stays the gate: it is exact, cheap and has no false alarms on numbers. Neither
+judge rule is good enough to gate letters. The added check is worth keeping as a second, advisory signal
+for the kind of error the number check cannot see (an invented claim with no number), shown to a person,
+never used to block or pass a letter on its own. Nothing about what ships changes in this PR. Open:
+TruLens without the trivial-statement filter (`filter_trivial_statements=False`) would judge every
+sentence. It is a different configuration, and it needs its own rule and its own scoring.
+
 ## 136. The first tester's report, part 1: numbers that disagreed across pages (issue #50)
 
 The first outside test (issue #50, filed by the repository owner on the tester's behalf, report text unedited)

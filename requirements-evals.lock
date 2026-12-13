@@ -1,0 +1,371 @@
+aiohappyeyeballs==2.7.1
+    # via aiohttp
+aiohttp==3.14.5
+    # via litellm
+aiosignal==1.4.0
+    # via aiohttp
+alembic==1.20.1
+    # via trulens-core
+annotated-types==0.8.0
+    # via pydantic
+anyio==4.16.0
+    # via
+    #   httpx
+    #   httpx2
+    #   litellm
+    #   openai
+async-timeout==5.0.1 ; python_full_version < '3.11'
+    # via
+    #   aiohttp
+    #   litellm
+attrs==26.1.0
+    # via
+    #   aiohttp
+    #   jsonschema
+    #   referencing
+boto3==1.44.14
+    # via litellm
+botocore==1.44.14
+    # via
+    #   boto3
+    #   s3transfer
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+    #   litellm
+    #   requests
+charset-normalizer==3.5.3
+    # via requests
+click==8.5.1
+    # via
+    #   huggingface-hub
+    #   litellm
+    #   nltk
+cloudpickle==3.1.3
+    # via joblib
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via tqdm
+defusedxml==0.7.1
+    # via nltk
+dill==0.4.1
+    # via trulens-core
+exceptiongroup==1.3.2 ; python_full_version < '3.11'
+    # via anyio
+fastuuid==0.14.0 ; python_full_version < '3.15'
+    # via litellm
+filelock==4.1.0 ; python_full_version < '3.11'
+    # via
+    #   huggingface-hub
+    #   litellm
+filelock==4.3.2 ; python_full_version >= '3.11'
+    # via
+    #   huggingface-hub
+    #   litellm
+frozenlist==1.8.0
+    # via
+    #   aiohttp
+    #   aiosignal
+fsspec==2026.9.0
+    # via huggingface-hub
+greenlet==3.5.6 ; (python_full_version < '3.11' and platform_machine == 'AMD64') or (python_full_version < '3.11' and platform_machine == 'WIN32') or (python_full_version < '3.11' and platform_machine == 'aarch64') or (python_full_version < '3.11' and platform_machine == 'amd64') or (python_full_version < '3.11' and platform_machine == 'ppc64le') or (python_full_version < '3.11' and platform_machine == 'win32') or (python_full_version < '3.11' and platform_machine == 'x86_64')
+    # via sqlalchemy
+h11==0.16.0
+    # via
+    #   httpcore
+    #   httpcore2
+h2==4.4.1
+    # via httpx
+hf-xet==1.8.0 ; platform_machine == 'AMD64' or platform_machine == 'ARM64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'
+    # via huggingface-hub
+hpack==4.2.0
+    # via h2
+httpcore==1.0.9
+    # via httpx
+httpcore2==2.14.0 ; python_full_version < '3.11' and sys_platform != 'emscripten'
+    # via httpx2
+httpcore2==2.16.2 ; python_full_version >= '3.11' and sys_platform != 'emscripten'
+    # via httpx2
+httpx==0.29.0
+    # via litellm
+httpx2==2.14.0 ; python_full_version < '3.11'
+    # via
+    #   huggingface-hub
+    #   openai
+httpx2==2.16.2 ; python_full_version >= '3.11'
+    # via
+    #   huggingface-hub
+    #   openai
+httpx2-jsfetch==1.0 ; python_full_version >= '3.12' and sys_platform == 'emscripten'
+    # via httpx2
+huggingface-hub==2.5.0
+    # via
+    #   litellm
+    #   tokenizers
+hyperframe==6.1.0
+    # via h2
+idna==3.20
+    # via
+    #   anyio
+    #   httpx
+    #   httpx2
+    #   requests
+    #   yarl
+importlib-metadata==8.9.0
+    # via litellm
+importlib-resources==7.1.0
+    # via trulens-core
+jinja2==3.1.6
+    # via litellm
+jiter==0.18.0 ; python_full_version < '3.11'
+    # via openai
+jiter==0.19.0 ; python_full_version >= '3.11'
+    # via openai
+jmespath==1.1.0
+    # via
+    #   boto3
+    #   botocore
+joblib==1.6.0
+    # via
+    #   nltk
+    #   scikit-learn
+jsonschema==4.26.0
+    # via litellm
+jsonschema-specifications==2025.9.1
+    # via jsonschema
+litellm==1.111.1
+    # via trulens-providers-litellm
+mako==1.4.3
+    # via alembic
+markdown-it-py==4.3.0
+    # via rich
+markupsafe==3.0.4
+    # via
+    #   jinja2
+    #   mako
+mdurl==0.1.2
+    # via markdown-it-py
+multidict==7.1.0 ; python_full_version < '3.11'
+    # via
+    #   aiohttp
+    #   yarl
+multidict==7.2.1 ; python_full_version >= '3.11'
+    # via
+    #   aiohttp
+    #   yarl
+munch==4.0.0
+    # via trulens-core
+narwhals==2.29.0 ; python_full_version >= '3.11'
+    # via scikit-learn
+nest-asyncio==1.6.0
+    # via trulens-core
+nltk==3.10.4
+    # via trulens-feedback
+numpy==2.2.6 ; python_full_version < '3.11'
+    # via
+    #   pandas
+    #   scikit-learn
+    #   scipy
+    #   trulens-core
+    #   trulens-feedback
+numpy==2.4.6 ; python_full_version == '3.11.*'
+    # via
+    #   pandas
+    #   scikit-learn
+    #   scipy
+    #   trulens-core
+    #   trulens-feedback
+numpy==2.5.5 ; python_full_version >= '3.12'
+    # via
+    #   pandas
+    #   scikit-learn
+    #   scipy
+    #   trulens-core
+    #   trulens-feedback
+openai==3.60.0
+    # via litellm
+opentelemetry-api==1.45.2
+    # via
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+    #   trulens-core
+opentelemetry-proto==1.45.2
+    # via trulens-core
+opentelemetry-sdk==1.45.2
+    # via trulens-core
+opentelemetry-semantic-conventions==0.66b2
+    # via
+    #   opentelemetry-sdk
+    #   trulens-otel-semconv
+packaging==26.4
+    # via
+    #   huggingface-hub
+    #   litellm
+    #   trulens-core
+pandas==2.3.3 ; python_full_version < '3.11'
+    # via trulens-core
+pandas==3.1.1 ; python_full_version >= '3.11'
+    # via trulens-core
+propcache==0.5.4
+    # via
+    #   aiohttp
+    #   yarl
+protobuf==7.36.2
+    # via opentelemetry-proto
+pydantic==2.14.4
+    # via
+    #   litellm
+    #   openai
+    #   pydantic-settings
+    #   trulens-core
+    #   trulens-feedback
+pydantic-core==2.50.5
+    # via pydantic
+pydantic-settings==2.15.0 ; python_full_version < '3.11'
+    # via litellm
+pydantic-settings==2.16.3 ; python_full_version >= '3.11'
+    # via litellm
+pygments==2.21.0
+    # via rich
+python-dateutil==2.9.0.post0
+    # via
+    #   botocore
+    #   pandas
+python-dotenv==1.2.4
+    # via
+    #   litellm
+    #   pydantic-settings
+    #   trulens-core
+pytz==2026.6 ; python_full_version < '3.11'
+    # via pandas
+pyyaml==6.0.4
+    # via
+    #   huggingface-hub
+    #   litellm
+referencing==0.37.0
+    # via
+    #   jsonschema
+    #   jsonschema-specifications
+regex==2026.9.29 ; python_full_version < '3.11'
+    # via
+    #   nltk
+    #   tiktoken
+regex==2026.11.25 ; python_full_version >= '3.11'
+    # via
+    #   nltk
+    #   tiktoken
+requests==2.34.2
+    # via
+    #   tiktoken
+    #   trulens-core
+    #   trulens-feedback
+rich==13.9.4
+    # via trulens-core
+rpds-py==0.30.0 ; python_full_version < '3.11'
+    # via
+    #   jsonschema
+    #   referencing
+rpds-py==2026.9.1 ; python_full_version >= '3.11'
+    # via
+    #   jsonschema
+    #   referencing
+s3transfer==0.19.3
+    # via boto3
+scikit-learn==1.7.2 ; python_full_version < '3.11'
+    # via trulens-feedback
+scikit-learn==1.9.1 ; python_full_version >= '3.11'
+    # via trulens-feedback
+scipy==1.15.3 ; python_full_version < '3.11'
+    # via
+    #   scikit-learn
+    #   trulens-feedback
+scipy==1.17.1 ; python_full_version == '3.11.*'
+    # via
+    #   scikit-learn
+    #   trulens-feedback
+scipy==1.18.1 ; python_full_version >= '3.12'
+    # via
+    #   scikit-learn
+    #   trulens-feedback
+six==1.17.0
+    # via python-dateutil
+sniffio==1.3.1
+    # via openai
+sqlalchemy==2.0.58 ; python_full_version < '3.11'
+    # via
+    #   alembic
+    #   trulens-core
+sqlalchemy==2.1.9 ; python_full_version >= '3.11'
+    # via
+    #   alembic
+    #   trulens-core
+threadpoolctl==3.8.0
+    # via scikit-learn
+tiktoken==0.14.0
+    # via litellm
+tokenizers==0.23.3
+    # via litellm
+tomli==2.5.0 ; python_full_version < '3.11'
+    # via
+    #   alembic
+    #   huggingface-hub
+tqdm==4.70.1
+    # via
+    #   huggingface-hub
+    #   nltk
+trulens-core==2.16.0
+    # via
+    #   -r evals/requirements.in
+    #   trulens-feedback
+    #   trulens-providers-litellm
+trulens-feedback==2.16.0
+    # via
+    #   -r evals/requirements.in
+    #   trulens-providers-litellm
+trulens-otel-semconv==2.16.0
+    # via trulens-core
+trulens-providers-litellm==2.16.0
+    # via -r evals/requirements.in
+truststore==0.10.5 ; sys_platform != 'emscripten'
+    # via
+    #   httpcore2
+    #   httpx2
+typing-extensions==4.16.0
+    # via
+    #   aiohttp
+    #   aiosignal
+    #   alembic
+    #   anyio
+    #   exceptiongroup
+    #   httpx2
+    #   huggingface-hub
+    #   litellm
+    #   multidict
+    #   openai
+    #   opentelemetry-api
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+    #   pydantic
+    #   pydantic-core
+    #   pydantic-settings
+    #   referencing
+    #   rich
+    #   sqlalchemy
+    #   trulens-core
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   pydantic
+    #   pydantic-settings
+tzdata==2026.6 ; python_full_version < '3.11' or sys_platform == 'emscripten' or sys_platform == 'win32'
+    # via pandas
+urllib3==2.8.0
+    # via
+    #   botocore
+    #   requests
+wrapt==2.5.2
+    # via trulens-core
+yarl==1.25.1
+    # via aiohttp
+zipp==4.1.2
+    # via importlib-metadata

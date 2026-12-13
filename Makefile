@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build dbt-setup dbt-lock dbt dbt-docs
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -292,3 +292,27 @@ dbt: $(PY)  ## Build every dbt model and run every dbt test on the project datab
 
 dbt-docs: $(PY)  ## dbt docs generate, then rewrite the lineage graph in docs/dbt.md (134)
 	$(PY) -m cpgos.analytics docs
+
+phoenix:  ## Start the self-hosted trace viewer on http://127.0.0.1:6006; trace with CPGOS_TRACING=phoenix (135)
+	docker compose --profile tracing up -d phoenix
+	@echo "Phoenix: http://127.0.0.1:6006  Trace a run with: CPGOS_TRACING=phoenix make <target>"
+
+phoenix-stop:  ## Stop the trace viewer (its data is kept)
+	docker compose --profile tracing stop phoenix
+
+evals-setup:  ## Create .venv-evals with the exact TruLens versions in requirements-evals.lock (never in the app's .venv)
+	$(PYTHON) -m venv .venv-evals
+	.venv-evals/bin/pip install --quiet --upgrade pip
+	.venv-evals/bin/pip install --quiet -r requirements-evals.lock
+
+evals-lock:  ## Re-resolve requirements-evals.lock (needs uv)
+	uv pip compile evals/requirements.in --universal --python-version 3.10 --no-header -q -o requirements-evals.lock
+
+judge-dataset: $(PY)  ## Build the judge items (real recorded outputs + planted errors) for decision 135 (rerunnable)
+	$(PY) -m cpgos.judge dataset
+
+judge-dev: $(PY)  ## Outside judge on the development items only: a pipeline check, needs Ollama (rerunnable)
+	$(PY) -m cpgos.judge run dev
+
+judge-score: $(PY)  ## Outside judge vs our number check on the held-out items, once (writes reports/judge-1.0.0.json)
+	$(PY) -m cpgos.judge score

@@ -80,3 +80,22 @@ def test_connection_details_reach_dbt_only_as_variables_and_telemetry_is_off():
     assert (env["CPGOS_DBT_HOST"], env["CPGOS_DBT_PORT"], env["CPGOS_DBT_USER"], env["CPGOS_DBT_DBNAME"]) == \
         ("db.example", "6543", "u", "ledger")
     assert env["DO_NOT_TRACK"] == "1" and env["DBT_SEND_ANONYMOUS_USAGE_STATS"] == "false"
+
+
+def test_the_releases_page_numbers_releases_as_the_dbt_mart_does(conn, db_url, tmp_path, monkeypatch):
+    """One rule for "release N of a kind", in two places: the API (for the page) and dbt's mart."""
+    _need_dbt()
+    from fastapi.testclient import TestClient
+    from psycopg.types.json import Jsonb
+    from cpgos.api import app as api
+    for code, day, rate in (("b", "2026-10-31", 0.99), ("a", "2026-10-30", 0.98), ("c", "2026-10-31", 0.97)):
+        conn.execute("INSERT INTO eval.report (kind, code_version, body, created_at) VALUES ('routing_holdout', %s, %s, %s)",
+                     (code, Jsonb({"policy": code, "two_readers_only": {"accepted_correct": {"rate": rate, "k": 1, "n": 1}}}), day))
+    r = analytics.run(["build", "--select", "+mart_eval_releases"], db_url, target=tmp_path / "target", capture=True)
+    assert r.returncode == 0, r.stdout[-3000:]
+    mart = dict(conn.execute("SELECT report_id, release_number FROM analytics_marts.mart_eval_releases "
+                             "WHERE kind = 'routing_holdout'").fetchall())
+    monkeypatch.setenv("CPGOS_DATABASE_URL", db_url)
+    page = TestClient(api.app).get("/api/releases").json()
+    route = next(t for t in page["tracks"] if t["kind"] == "routing_holdout")["releases"]
+    assert {x["report_id"]: x["release"] for x in route} == mart and len(mart) == 3

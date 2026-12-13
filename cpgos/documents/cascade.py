@@ -22,6 +22,7 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
+from cpgos import tracing
 from cpgos.documents import extraction, ocr, rules, vlm
 from cpgos.finance.evaluate import rate
 from cpgos.llm.base import FailFast
@@ -71,6 +72,10 @@ def run_tier2(conn: psycopg.Connection, raw_root: Path, doc_ids: list[int], prov
                 break
             continue
         exs = vlm.grounded(exs, words, model.lexicon)
+        with tracing.span("invoice.document", **{"cpgos.source_document_id": sid, "cpgos.extractor_version": ver}) as s:
+            tracing.annotate(s, **{"cpgos.verification.grounded": [e.field_name for e in exs if e.signals.get("grounded")],
+                                   "cpgos.verification.refused": {e.field_name: e.signals.get("grounding") for e in exs
+                                                                  if e.signals.get("grounded") is False}})
         stats["replayed"] += bool(meta.get("replayed"))
         secs.append(meta.get("seconds") or 0.0)
         with conn.transaction():

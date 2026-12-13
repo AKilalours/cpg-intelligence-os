@@ -37,6 +37,7 @@
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
+| Outside judge (TruLens) vs our number check | number check **60/60** invented numbers, 0 false alarms; judge 1/60 (registered rule) | planted errors in 60 real letters; decision 135 |
 | dbt analytics models | **16** models, **107** tests pass on the real database | runs as a read-only role; lineage in docs/dbt.md |
 | Lost sales | **50.9%** of test stock-out value found | 0.7% of real weeks flagged |
 | Promotion lift model | **not shipped**: lost to a no-lift baseline | break-even evidence shown instead |

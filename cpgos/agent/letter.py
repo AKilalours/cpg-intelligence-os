@@ -247,14 +247,22 @@ def draft(claim: dict, finding: dict, calculations: list[dict], supplier: str, p
     out = {"version": LETTER_VERSION, "source": "template", "text": fallback, "unsupported": verify(fallback, *sources),
            "window_problems": window_problems(fallback, claim, as_of)}
     if model is not None:
-        text = model(claim=claim, finding=finding, calculations=calculations, supplier=supplier, partner=partner,
-                     as_of=as_of)
-        bad = verify(text, *sources)
-        wrong = window_problems(text, claim, as_of) + echo_problems(text) + role_problems(text, finding)
-        if bad or wrong:
-            out["model_rejected"] = {"unsupported_numbers": bad, "window_problems": wrong}
-        else:
-            out.update(source="model", text=text, unsupported=[], window_problems=[])
+        from cpgos import tracing
+        with tracing.span("letter.draft", **{"cpgos.letter_version": LETTER_VERSION, "cpgos.prompt_version": PROMPT_VERSION,
+                                             "cpgos.claim_number": claim.get("claim_number"),
+                                             "cpgos.action": finding.get("action")}) as s:
+            text = model(claim=claim, finding=finding, calculations=calculations, supplier=supplier, partner=partner,
+                         as_of=as_of)
+            bad = verify(text, *sources)
+            wrong = window_problems(text, claim, as_of) + echo_problems(text) + role_problems(text, finding)
+            if bad or wrong:
+                out["model_rejected"] = {"unsupported_numbers": bad, "window_problems": wrong}
+            else:
+                out.update(source="model", text=text, unsupported=[], window_problems=[])
+            tracing.annotate(s, **{"cpgos.verification.passed": not (bad or wrong),
+                                   "cpgos.verification.unsupported_numbers": bad,
+                                   "cpgos.verification.window_problems": wrong,
+                                   "cpgos.verification.used": out["source"], "output.value": text})
     return out
 
 

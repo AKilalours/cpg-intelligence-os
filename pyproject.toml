@@ -13,6 +13,8 @@ dependencies = [
   "pillow>=11",      # invoice images: decoding and layout signatures
   "numpy>=2.0",
   "httpx>=0.27",     # model providers (Ollama, Anthropic)
+  "opentelemetry-sdk>=1.40",                     # tracing every model call (docs/decisions.md 135); off unless enabled
+  "opentelemetry-exporter-otlp-proto-http>=1.40",
 ]
 
 [project.optional-dependencies]

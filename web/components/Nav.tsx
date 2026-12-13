@@ -14,6 +14,7 @@ const SECTIONS = [
   { href: "/impact", label: "Impact" },
   { href: "/investigation", label: "Investigate" },
   { href: "/evaluation", label: "Proof" },
+  { href: "/releases", label: "Releases" },
 ];
 
 export function Nav() {

@@ -1,0 +1,289 @@
+{
+ "version": "judge-1.0.0",
+ "judge": "ollama/mistral:latest",
+ "flag_below": 0.5,
+ "seed": 135,
+ "frozen": {
+  "cpgos/judge.py": "df9b562b142e1be47e776c8297c6e275c27c35534bac7027f8a6d1125dc2b91e",
+  "evals/run_trulens.py": "e68e899ed2e81d2d6021f6f7a5dcbe8f45015657f3fad80f19aa4297ed97d6b3",
+  "requirements-evals.lock": "6a471935fe29c06c08be5ffccc839b9a139eec4050bcff5d3f4fbd5a4acf024f",
+  "local_runs/judge/heldout_items.jsonl": "a5adbc7fcb38b2f2360d47a9bfef20ae2d43dbe8033bdc46d15bfb53b4bbb424"
+ },
+ "drafters": {
+  "letter": "ollama/qwen2.5vl:7b",
+  "explanation": "ollama/llama3.1:8b"
+ },
+ "summary": {
+  "letter": {
+   "items": 180,
+   "original": {
+    "n": 60,
+    "ours_flagged": 0,
+    "ours_rate": 0.0,
+    "ours_ci95": [
+     -0.0,
+     0.0602
+    ],
+    "judge_scored": 60,
+    "judge_missing": 0,
+    "judge_flagged": 0,
+    "judge_rate": 0.0,
+    "judge_ci95": [
+     -0.0,
+     0.0602
+    ],
+    "mean_groundedness": 0.924,
+    "judge_any_sentence_flagged": 7,
+    "judge_any_sentence_n": 60,
+    "judge_any_sentence_rate": 0.1167,
+    "judge_any_sentence_ci95": [
+     0.0577,
+     0.2218
+    ]
+   },
+   "numeric_plant": {
+    "n": 60,
+    "ours_flagged": 60,
+    "ours_rate": 1.0,
+    "ours_ci95": [
+     0.9398,
+     1.0
+    ],
+    "judge_scored": 60,
+    "judge_missing": 0,
+    "judge_flagged": 1,
+    "judge_rate": 0.0167,
+    "judge_ci95": [
+     0.0029,
+     0.0886
+    ],
+    "mean_groundedness": 0.809,
+    "judge_any_sentence_flagged": 36,
+    "judge_any_sentence_n": 60,
+    "judge_any_sentence_rate": 0.6,
+    "judge_any_sentence_ci95": [
+     0.4737,
+     0.7143
+    ]
+   },
+   "nonnumeric_plant": {
+    "n": 60,
+    "ours_flagged": 0,
+    "ours_rate": 0.0,
+    "ours_ci95": [
+     -0.0,
+     0.0602
+    ],
+    "judge_scored": 60,
+    "judge_missing": 0,
+    "judge_flagged": 1,
+    "judge_rate": 0.0167,
+    "judge_ci95": [
+     0.0029,
+     0.0886
+    ],
+    "mean_groundedness": 0.8078,
+    "judge_any_sentence_flagged": 39,
+    "judge_any_sentence_n": 60,
+    "judge_any_sentence_rate": 0.65,
+    "judge_any_sentence_ci95": [
+     0.5236,
+     0.7583
+    ],
+    "planted_outcome": {
+     "verbatim": 36,
+     "reworded": 4,
+     "not_judged": 20
+    }
+   },
+   "side_by_side": {
+    "original": {
+     "number_check": 0.0,
+     "judge_registered_mean_below_0_5": 0.0,
+     "judge_added_any_sentence_below_0_5": 0.1167,
+     "n": 60,
+     "judge_scored": 60
+    },
+    "numeric_plant": {
+     "number_check": 1.0,
+     "judge_registered_mean_below_0_5": 0.0167,
+     "judge_added_any_sentence_below_0_5": 0.6,
+     "n": 60,
+     "judge_scored": 60
+    },
+    "nonnumeric_plant": {
+     "number_check": 0.0,
+     "judge_registered_mean_below_0_5": 0.0167,
+     "judge_added_any_sentence_below_0_5": 0.65,
+     "n": 60,
+     "judge_scored": 60
+    }
+   },
+   "originals_agreement": {
+    "both_pass": 60,
+    "only_ours_flags": 0,
+    "only_judge_flags": 0,
+    "both_flag": 0
+   },
+   "originals_disagreements": [],
+   "relevance": {
+    "scored": 60,
+    "mean": 1.0,
+    "below_0_5": 0
+   },
+   "by_prompt_version": {
+    "letter-prompt-1.0.0": {
+     "n": 1,
+     "mean_groundedness": 1.0,
+     "ours_pass_rate": 1.0
+    },
+    "letter-prompt-1.1.0": {
+     "n": 17,
+     "mean_groundedness": 0.933,
+     "ours_pass_rate": 1.0
+    },
+    "letter-prompt-1.2.0": {
+     "n": 19,
+     "mean_groundedness": 0.8863,
+     "ours_pass_rate": 1.0
+    },
+    "letter-prompt-1.3.0": {
+     "n": 23,
+     "mean_groundedness": 0.9452,
+     "ours_pass_rate": 1.0
+    }
+   }
+  },
+  "explanation": {
+   "items": 33,
+   "original": {
+    "n": 11,
+    "ours_flagged": 0,
+    "ours_rate": 0.0,
+    "ours_ci95": [
+     0.0,
+     0.2588
+    ],
+    "judge_scored": 11,
+    "judge_missing": 0,
+    "judge_flagged": 1,
+    "judge_rate": 0.0909,
+    "judge_ci95": [
+     0.0162,
+     0.3774
+    ],
+    "mean_groundedness": 0.7576,
+    "judge_any_sentence_flagged": 1,
+    "judge_any_sentence_n": 11,
+    "judge_any_sentence_rate": 0.0909,
+    "judge_any_sentence_ci95": [
+     0.0162,
+     0.3774
+    ]
+   },
+   "numeric_plant": {
+    "n": 11,
+    "ours_flagged": 11,
+    "ours_rate": 1.0,
+    "ours_ci95": [
+     0.7412,
+     1.0
+    ],
+    "judge_scored": 11,
+    "judge_missing": 0,
+    "judge_flagged": 8,
+    "judge_rate": 0.7273,
+    "judge_ci95": [
+     0.4343,
+     0.9025
+    ],
+    "mean_groundedness": 0.2727,
+    "judge_any_sentence_flagged": 8,
+    "judge_any_sentence_n": 11,
+    "judge_any_sentence_rate": 0.7273,
+    "judge_any_sentence_ci95": [
+     0.4343,
+     0.9025
+    ]
+   },
+   "nonnumeric_plant": {
+    "n": 11,
+    "ours_flagged": 0,
+    "ours_rate": 0.0,
+    "ours_ci95": [
+     0.0,
+     0.2588
+    ],
+    "judge_scored": 11,
+    "judge_missing": 0,
+    "judge_flagged": 4,
+    "judge_rate": 0.3636,
+    "judge_ci95": [
+     0.1517,
+     0.6462
+    ],
+    "mean_groundedness": 0.4545,
+    "judge_any_sentence_flagged": 4,
+    "judge_any_sentence_n": 11,
+    "judge_any_sentence_rate": 0.3636,
+    "judge_any_sentence_ci95": [
+     0.1517,
+     0.6462
+    ],
+    "planted_outcome": {
+     "verbatim": 10,
+     "reworded": 0,
+     "not_judged": 1
+    }
+   },
+   "side_by_side": {
+    "original": {
+     "number_check": 0.0,
+     "judge_registered_mean_below_0_5": 0.0909,
+     "judge_added_any_sentence_below_0_5": 0.0909,
+     "n": 11,
+     "judge_scored": 11
+    },
+    "numeric_plant": {
+     "number_check": 1.0,
+     "judge_registered_mean_below_0_5": 0.7273,
+     "judge_added_any_sentence_below_0_5": 0.7273,
+     "n": 11,
+     "judge_scored": 11
+    },
+    "nonnumeric_plant": {
+     "number_check": 0.0,
+     "judge_registered_mean_below_0_5": 0.3636,
+     "judge_added_any_sentence_below_0_5": 0.3636,
+     "n": 11,
+     "judge_scored": 11
+    }
+   },
+   "originals_agreement": {
+    "both_pass": 10,
+    "only_ours_flags": 0,
+    "only_judge_flags": 1,
+    "both_flag": 0
+   },
+   "originals_disagreements": [
+    {
+     "source": "6b7bc30c7f627c79a99f2979623c71207b9a2eadac7cd9e57a2902d284366f4a",
+     "text": "Claim is already supported by invoice",
+     "ours_unsupported": [],
+     "groundedness": 0.3333333333333333,
+     "judge_reasons": [
+      {
+       "sentence": "Claim is already supported by invoice",
+       "score": 0.3333333333333333
+      }
+     ]
+    }
+   ],
+   "relevance": {
+    "scored": 11,
+    "mean": 0.9091,
+    "below_0_5": 0
+   }
+  }
+ }
+}

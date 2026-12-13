@@ -188,6 +188,28 @@ class Recorder:
         return key, None
 
     def complete(self, req: LLMRequest) -> LLMResponse:
+        """One traced span per call, replayed or not (docs/decisions.md 135)."""
+        from cpgos import tracing
+        with tracing.span("llm.complete", kind="LLM", **{
+                "llm.provider": self.p.name, "llm.model_name": self.p.model, "input.value": req.system + "\n\n" + req.prompt,
+                "llm.invocation_parameters": {"temperature": req.temperature, "max_tokens": req.max_tokens, "seed": req.seed},
+                "cpgos.image_count": len(req.images), "cpgos.llm_mode": self.mode}) as s:
+            try:
+                r = self._complete(req)
+            except LLMError as e:
+                tracing.annotate(s, **{"cpgos.error": str(e)[:500], "cpgos.error_signature": getattr(e, "signature", None)})
+                s.set_status(tracing.trace.Status(tracing.trace.StatusCode.ERROR))
+                raise
+            tok_in, tok_out = r.input_tokens, r.output_tokens
+            tracing.annotate(s, **{
+                "output.value": r.text, "cpgos.model_digest": r.model_digest, "cpgos.replayed": r.replayed,
+                "cpgos.request_key": r.key, "cpgos.model_seconds": r.seconds, "llm.token_count.prompt": tok_in,
+                "llm.token_count.completion": tok_out,
+                "llm.token_count.total": (tok_in or 0) + (tok_out or 0) if tok_in is not None or tok_out is not None else None,
+                "cpgos.parsed_json": r.data is not None if req.json_schema else None})
+            return r
+
+    def _complete(self, req: LLMRequest) -> LLMResponse:
         key, path = self._find(req)
         if path is not None and self.mode != "record":
             r = LLMResponse(**json.loads(path.read_text())["response"])
