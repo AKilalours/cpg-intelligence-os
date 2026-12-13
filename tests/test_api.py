@@ -44,7 +44,7 @@ def test_overview_reflects_loaded_rows(client, conn):
     body = client.get("/api/overview").json()
     assert body["exposure"]["open_deductions"] == 1
     assert body["exposure"]["open_deduction_amount"] == "514.80"  # exact string, not a float
-    assert body["exposure"]["deductions_due_14d"] == 1
+    assert body["exposure"]["deductions_due_soon"] == 1 and body["exposure"]["due_soon_days"] == 21
     assert body["coverage"]["sales_observations"] == 13
     assert body["coverage"]["real_dataset_versions"] == 1  # only the KeHE table is real here
     assert body["recent_runs"][0]["data_origin"] == "test_fixture"
@@ -196,3 +196,16 @@ def test_routing_history_skips_incomplete_runs_and_keeps_one_per_rule(client, co
     report("two-readers-1.2.0", 99, 100)
     h = client.get("/api/evaluation/routing-history").json()
     assert [(x["policy"], x["wrong"]) for x in h] == [("two-readers-1.1.0", 2), ("two-readers-1.2.0", 1)]
+
+
+def test_every_page_uses_the_same_urgency_window():
+    """Issue #50: Today counted disputes due in 14 days while the deadline board said "21 days: act now"."""
+    import re
+    from pathlib import Path
+    from cpgos.api import app as api_mod
+    root = Path(__file__).resolve().parents[1] / "web"
+    web = (root / "lib" / "deadlines.ts").read_text()
+    assert int(re.search(r"DUE_SOON_DAYS = (\d+)", web).group(1)) == api_mod.DUE_SOON_DAYS
+    for page in ("app/finance/DeadlineBoard.tsx", "app/page.tsx"):
+        text = (root / page).read_text()
+        assert not re.search(r"\b(14|21) days", text) and "x(21)" not in text, page

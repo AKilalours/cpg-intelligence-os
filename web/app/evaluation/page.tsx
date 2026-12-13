@@ -1,4 +1,5 @@
 import { AgentProof, type AgentReport } from "./AgentProof";
+import { AgentSeedsProof, type AgentSeeds } from "./AgentSeedsProof";
 import { EntityProof, type EntityReport } from "./EntityProof";
 import { ExpectedDeductionsProof, type ExpectedDeductionsReport } from "./ExpectedDeductionsProof";
 import { NextSteps } from "@/components/Journey";
@@ -21,13 +22,14 @@ const NOISE: Record<string, string> = {
 };
 
 export default async function EvaluationPage() {
-  const [report, runs, story, agent, entities, expectedDeductions] = await Promise.all([
+  const [report, runs, story, agent, entities, expectedDeductions, seeds] = await Promise.all([
     api<EvaluationReport | null>("/api/evaluation/latest?kind=phase2a"),
     api<IngestionRun[]>("/api/ingestion-runs?limit=100"),
     api<RulePoint[]>("/api/evaluation/routing-history"),
     api<AgentReport | null>("/api/evaluation/latest?kind=agent"),
     api<EntityReport | null>("/api/evaluation/latest?kind=entities"),
     api<ExpectedDeductionsReport | null>("/api/evaluation/latest?kind=expected_seeds"),
+    api<AgentSeeds | null>("/api/evaluation/agent-seeds"),
   ]);
   const rejected = runs.ok ? runs.data.filter((r) => r.status === "rejected") : [];
   return (
@@ -37,6 +39,7 @@ export default async function EvaluationPage() {
         purpose="Every figure scored against verified labels, with its uncertainty."
       />
       {story.ok ? <RuleStory points={story.data} /> : null}
+      {seeds.ok && seeds.data ? <AgentSeedsProof s={seeds.data} /> : null}
       {agent.ok && agent.data ? <AgentProof r={agent.data} /> : null}
       {entities.ok && entities.data ? <EntityProof r={entities.data} /> : null}
       {expectedDeductions.ok && expectedDeductions.data ? <ExpectedDeductionsProof r={expectedDeductions.data} /> : null}

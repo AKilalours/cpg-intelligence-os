@@ -13,10 +13,12 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 
-LETTER_VERSION = "letter-1.6.0"   # 1.4: deadline truthful. 1.5: one deadline sentence for all letters; no instruction
+LETTER_VERSION = "letter-1.7.0"   # 1.4: deadline truthful. 1.5: one deadline sentence for all letters; no instruction
 # echoes. 1.6: an internal id (deduction_id, calculation_id, sku_id, store_id...) in a calculation's inputs is
 # plumbing, never a fact a letter can cite -- found when one coincidentally equalled a model's invented number
-# and the check wrongly treated it as sourced (docs/decisions.md 131).
+# and the check wrongly treated it as sourced (docs/decisions.md 131). 1.7: an amount the letter calls
+# "disputed" must be the amount asked back; every number being real is not enough (tester report, issue #50:
+# "a disputed amount of $511.47" when the dispute asked back $118.03 and $511.47 was the whole claim).
 
 _MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"], 1)}
@@ -195,6 +197,20 @@ _ECHO = re.compile(r"we will not be (asking|requesting)|deadline_has_passed|dead
                    r"as (instructed|requested in the facts)|(according to|based on) the (facts|json)|\bjson\b", re.I)
 
 
+_DISPUTED = re.compile(r"(?:disputed\s+amount|amount\s+(?:in\s+dispute|disputed|we\s+dispute|under\s+dispute)|"
+                       r"(?:we\s+)?disput(?:e|ing)\s+(?:an?\s+|the\s+)?amount)\D{0,20}?(\$?\d[\d,]*(?:\.\d+)?)", re.I)
+
+
+def role_problems(text: str, finding: dict) -> list[str]:
+    """A number can be real and still be used wrongly. In a dispute, an amount the letter calls "disputed"
+    must be the amount asked back (the recoverable part), not the whole claim (issue #50)."""
+    if finding.get("action") != "dispute" or finding.get("recoverable") in (None, ""):
+        return []
+    want = _canon(str(finding["recoverable"]))
+    return [f'calls {m.group(1)} the disputed amount; the amount asked back is {_money(finding["recoverable"])}'
+            for m in _DISPUTED.finditer(text) if _canon(m.group(1)) != want][:3]
+
+
 def echo_problems(text: str) -> list[str]:
     """Wording that repeats the model's instructions back to the retailer instead of writing the letter."""
     return [f'echoes an instruction ("{m.group(0)}")' for m in _ECHO.finditer(text)][:3]
@@ -233,7 +249,8 @@ def draft(claim: dict, finding: dict, calculations: list[dict], supplier: str, p
     if model is not None:
         text = model(claim=claim, finding=finding, calculations=calculations, supplier=supplier, partner=partner,
                      as_of=as_of)
-        bad, wrong = verify(text, *sources), window_problems(text, claim, as_of) + echo_problems(text)
+        bad = verify(text, *sources)
+        wrong = window_problems(text, claim, as_of) + echo_problems(text) + role_problems(text, finding)
         if bad or wrong:
             out["model_rejected"] = {"unsupported_numbers": bad, "window_problems": wrong}
         else:

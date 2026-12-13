@@ -147,3 +147,28 @@ def test_a_calculation_id_that_happens_to_equal_the_invented_number_is_not_a_sou
 def test_allowed_numbers_ignores_internal_ids_but_keeps_real_facts():
     sources = ({"calculation_id": 30, "deduction_id": 30}, {"amount": "412.50"})
     assert L.allowed_numbers(*sources) == {"412.50"}
+
+
+R1117 = {"claim_number": "R-0001117", "deduction_date": "2016-01-30", "amount": "511.47", "dispute_deadline": "2016-07-28"}
+PARTIAL = {"action": "dispute", "reason": "spoils over allowance", "recoverable": "118.03",
+           "facts": [{"fact": "allowance", "value": "393.44"}]}
+# The model's real draft for case 903 (letter-prompt-1.3.0), quoted from issue #50's case.
+DRAFT_1117 = ("This is in reference to claim R-0001117, taken on 2016-01-30, for a disputed amount of $511.47. "
+              "We dispute this claim, as the spoils allowance for this store and period is $393.44. "
+              "Therefore, the amount to repay is $118.03.")
+
+
+def test_an_amount_called_disputed_must_be_the_amount_asked_back():
+    """Issue #50: every number was real, so the number check passed a letter that called the whole $511.47
+    claim "the disputed amount" while asking back $118.03."""
+    assert L.verify(DRAFT_1117, R1117, PARTIAL) == []                    # the number check alone cannot see it
+    assert L.role_problems(DRAFT_1117, PARTIAL) == ["calls $511.47 the disputed amount; the amount asked back is $118.03"]
+    out = L.draft(R1117, PARTIAL, [], "Northfield Pantry Co.", "KeHE", model=lambda **_: DRAFT_1117)
+    assert out["source"] == "template" and out["model_rejected"]["window_problems"]
+    fixed = DRAFT_1117.replace("for a disputed amount of $511.47", "for $511.47, of which we dispute $118.03")
+    assert L.role_problems(fixed, PARTIAL) == [] and L.role_problems("The disputed amount is $118.03.", PARTIAL) == []
+
+
+def test_the_template_names_the_disputed_amount_correctly():
+    out = L.draft(R1117, PARTIAL, [], "Northfield Pantry Co.", "KeHE")
+    assert L.role_problems(out["text"], PARTIAL) == []

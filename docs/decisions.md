@@ -2104,3 +2104,45 @@ usage-telemetry client) and forced python-dateutil from 4.0.0 down to 2.9 on Pyt
 usage tracking is switched off both in `dbt_project.yml` and in the environment `cpgos/analytics.py` sets.
 CI installs `.venv-dbt` in the backend job and sets `CPGOS_REQUIRE_DBT=1`, so a missing dbt fails the build
 instead of skipping. `pip-audit` covers both lockfiles.
+
+## 136. The first tester's report, part 1: numbers that disagreed across pages (issue #50)
+
+The first outside test (issue #50, filed by the repository owner on the tester's behalf, report text unedited)
+found numbers that did not agree from one page to the next. Each one was traced to its cause before changing
+anything. Where both numbers were right, the label changed, not the number. (Decision 135 is reserved for the
+tracing and judge work still in progress on its own branch.)
+
+- **"Agent and engine differ: 65" was inflated, a real bug.** The rule counted "the agent requests a document"
+  as a difference even when the engine's own verdict was "needs evidence", which is agreement. 61 of the 65
+  were that pair. Real disagreements on the current ledger: 4. The tester's example (R-0001117) was not
+  actually in that set, but the suspicion was right. The rule was written out twice in `cases.py`; it is now
+  one function, `differs_from_engine`, with a unit test and a queue test.
+- **"65" against "of 53", and "71" against "of 59", were a label, not a count.** The button said "Show 12 more
+  of N" with N = the rows still hidden (65 − 12 = 53). It now reads "Showing 12 of 65 · show 12 more".
+- **The dispute letter called the whole $511.47 claim "a disputed amount" while asking back $118.03.** The
+  local model (letter prompt 1.3.0) wrote it. The number check passed it because $511.47 is a real number in
+  the facts: it checks that a number has a source, not what the letter says the number is. Letter 1.7.0 adds a
+  role check: in a dispute, an amount the letter calls "disputed" or "in dispute" must equal the amount asked
+  back, or the model's draft is refused and the checked template is used. The case page re-checks stored
+  drafts, so R-0001117 now shows the template. The test is built from that real draft. `verify()` itself is
+  unchanged. Rewording the prompt waits until local-model runs are free again.
+- **The Disputes list showed the claim ($511.47), the case showed what is asked back ($118.03).** A dispute row
+  now shows "$118.03 back, of $511.47 claimed".
+- **Wrongful disputes "1 against 24" could not be checked on the Proof page.** The headline is the 8-ledger
+  report (`agent_seeds`, 2,946 claims). Proof showed only the one-ledger report (`agent`). Proof now shows both,
+  each headed by its population, through a compact endpoint that leaves out the report's 600 KB claim list.
+- **Unposted cash $197,329 against $159,238.20: both right, now labelled.** $197,329.60 is cash not yet posted
+  (mostly the 109 lines waiting for review). $159,238.20 is payments received minus cash posted, which nets in
+  the $38,091.40 retailers deducted on their remittances: 197,329.60 − 38,091.40 = 159,238.20. Cash &
+  deductions now shows that sum. A test checks the identity always holds.
+- **"Due in 14 days" (Today) against "21 days: act now" (deadline board).** Two constants had drifted apart.
+  Now one window, 21 days, in `DUE_SOON_DAYS` (API) and `web/lib/deadlines.ts`, with a test that they agree
+  and that neither page hard-codes a window.
+- **Promotions opened on FOODS 3 under an "All 23,080" button.** It now opens on all departments. The readout
+  names its band ("cuts of 27.5% to 32.5% off": the chosen depth ± 2.5 points). When the band reaches the
+  margin, it says a cut at or beyond the margin can never pay back, which explains the tester's "6 of 702 at
+  30% off" (shallower cuts inside the band).
+- **A stale "Arrives in Phase 5" notice** under working forecasts is removed.
+
+Left for the next parts of issue #50: clarity (part 2), missing evidence (part 3), and the lost-sales question
+about store-wide zero weeks (part 4: that changes a scored model, so it gets its own rule before any rescoring).

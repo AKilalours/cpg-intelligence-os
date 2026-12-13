@@ -158,3 +158,19 @@ def test_case_picture_api(db_url, investigated, monkeypatch):
     cid = _first(investigated, "dispute")["case_id"]
     assert c.get(f"/api/cases/{cid}/picture").json()["case_id"] == cid
     assert c.get("/api/cases/999999/picture").status_code == 404
+
+
+def test_a_document_request_on_a_needs_evidence_claim_agrees_with_the_engine():
+    """Issue #50: "agent and engine differ" said 65 on the real ledger; 61 of those were the agent requesting a
+    document for a claim the engine itself said needs evidence. That is agreement. Real disagreements: 4."""
+    assert not cases.differs_from_engine("request", "needs_evidence")
+    assert not cases.differs_from_engine("accept", "valid")
+    assert not cases.differs_from_engine("dispute", "partially_valid") and not cases.differs_from_engine("dispute", "invalid")
+    assert cases.differs_from_engine("request", "partially_valid") and cases.differs_from_engine("accept", "needs_evidence")
+    assert cases.differs_from_engine("dispute", "valid") and cases.differs_from_engine("accept", "invalid")
+
+
+def test_the_queue_flags_only_real_differences(investigated):
+    rows = cases.queue(investigated, limit=10000)
+    assert rows and all(r["differs_from_engine"] == cases.differs_from_engine(r["agent_action"], r["engine_verdict"]) for r in rows)
+    assert not any(r["differs_from_engine"] for r in rows if (r["agent_action"], r["engine_verdict"]) == ("request", "needs_evidence"))

@@ -14,6 +14,8 @@ const money = (x: number) => `${x < 0 ? "-" : ""}$${Math.abs(Math.round(x)).toLo
 const breakEven = (d: number, m: number) => (m > d ? d / (m - d) : Infinity);
 // Floating point: 0.2 / (0.3 - 0.2) is 2.0000000000000004, so a lift of exactly 2.0 read as "short of
 // break-even" while the profit change showed $0. Compare with a tolerance everywhere a verdict is drawn.
+// Cuts within this many points of the chosen depth count as "near" it (shown on the page; issue #50).
+const BAND = 0.025;
 const pays = (lift: number, d: number, m: number) => lift >= breakEven(d, m) - 1e-9;
 
 function Slider({ label, value, set, min, max, step, show }: { label: string; value: number; set: (v: number) => void; min: number; max: number; step: number; show: string }) {
@@ -61,9 +63,9 @@ function Scatter({ ev, depth, margin, onPick, picked }: { ev: PromoEvidence; dep
         {[-1, 0, 1, 2, 3].map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#E4E1D8" strokeDasharray={v === 0 ? undefined : "3 5"} />
           <text x={L - 8} y={y(v) + 6} fontSize={FS} textAnchor="end" fill="#6C6C6C">{signed(v)}</text></g>)}
         {[0.1, 0.2, 0.3, 0.4, 0.5].map((d) => <text key={d} x={x(d)} y={H - 16} fontSize={FS} textAnchor="middle" fill="#6C6C6C">{pct(d)} off</text>)}
-        <rect x={x(Math.max(0.1, depth - 0.025))} y={T} width={Math.max(2, x(depth + 0.025) - x(Math.max(0.1, depth - 0.025)))} height={H - T - B} fill={INK} opacity="0.06" />
+        <rect x={x(Math.max(0.1, depth - BAND))} y={T} width={Math.max(2, x(depth + BAND) - x(Math.max(0.1, depth - BAND)))} height={H - T - B} fill={INK} opacity="0.06" />
         {pts.map(([i, cx, cy]) => { const ok = pays(ev.lift[i], ev.depth[i], margin);
-          return <circle key={i} cx={cx} cy={cy} r={2.6} fill={ok ? GREEN : RED} opacity={Math.abs(ev.depth[i] - depth) <= 0.025 ? 0.9 : 0.28} pointerEvents="none" />; })}
+          return <circle key={i} cx={cx} cy={cy} r={2.6} fill={ok ? GREEN : RED} opacity={Math.abs(ev.depth[i] - depth) <= BAND ? 0.9 : 0.28} pointerEvents="none" />; })}
         <path d={`M${curve.join("L")}`} fill="none" stroke={FOREST} strokeWidth="3.5" pointerEvents="none" />
         <line x1={x(depth)} x2={x(depth)} y1={T} y2={H - B} stroke={INK} strokeWidth="2" pointerEvents="none" />
         {pickedPt ? <circle cx={pickedPt.x} cy={pickedPt.y} r={9} fill="none" stroke={INK} strokeWidth="2.5" pointerEvents="none" /> : null}
@@ -149,7 +151,7 @@ export function PromoPlanner({ initial, items, series }: { initial: PromoEvidenc
   // Arriving from another page with ?item=&store= simulates that item straight away.
   useEffect(() => { const f = focusFrom(window.location.search); if (f) openItem(f.item, f.store); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const be = breakEven(depth, margin);
-  const near = useMemo(() => ev.depth.map((d, i) => [d, ev.lift[i]] as const).filter(([d]) => Math.abs(d - depth) <= 0.025), [ev, depth]);
+  const near = useMemo(() => ev.depth.map((d, i) => [d, ev.lift[i]] as const).filter(([d]) => Math.abs(d - depth) <= BAND), [ev, depth]);
   const paid = near.filter(([d, l]) => pays(l, d, margin)).length;
   const chooseDept = (d: string) => { setDept(d); setPicked(null); start(async () => { const e = await loadEvidence(d); if (e) setEv(e); setList(await findItems("", d)); }); };
   return (
@@ -183,12 +185,16 @@ export function PromoPlanner({ initial, items, series }: { initial: PromoEvidenc
         </div>
         <div className="space-y-3">
           <div className="rounded-2xl border border-rule bg-sheet p-5 text-center">
-            <div className="text-sm text-muted">Real cuts near {pct(depth)} off</div>
+            <div className="text-sm text-muted">Real cuts of {pct(Math.max(0, depth - BAND), 1)} to {pct(depth + BAND, 1)} off</div>
             <div className="font-serif text-6xl font-light" style={{ color: near.length && paid / near.length >= 0.5 ? FOREST : RED }}>
               {near.length ? pct(paid / near.length) : "–"}</div>
             <div className="text-sm text-muted">paid back at {pct(margin)} margin</div>
             <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#B3402F]/25"><div className="h-full rounded-full" style={{ width: near.length ? `${(paid / near.length) * 100}%` : 0, background: GREEN, transition: "width 300ms" }} /></div>
             <div className="mt-2 text-xs text-muted">{paid.toLocaleString()} of {near.length.toLocaleString()}</div>
+            {depth + BAND > margin ? (
+              <div className="mt-2 text-xs text-muted">A cut at or deeper than your {pct(margin)} margin can never pay back: each unit then sells at
+                or below cost. Any that paid back here were shallower cuts inside the band.</div>
+            ) : null}
           </div>
           {ev.test ? (
             <div className="rounded-2xl border border-rule bg-sheet p-5">
