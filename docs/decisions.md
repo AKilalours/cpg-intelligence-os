@@ -1980,3 +1980,48 @@ no holiday terms, no log transform), on purpose: the rule tested Prophet as it i
 
 Open: a tuned Prophet (changepoint prior chosen on development origins, M5 event days as holidays) would
 need its own version and its own rule; given a gap this size, it is unlikely to change the decision.
+
+## 133. The public copy re-records every answer; a stale one can no longer pass unnoticed
+
+**Root cause.** `scripts/public_snapshot.py`'s `Recorder.get` began with `if p.exists(): return
+json.loads(p.read_text())`, and `image()` had the same shortcut. So any request path that already had a file
+was never asked again. This came in with #14, when the public copy was first built. A changed endpoint went on
+serving its old answer until someone deleted that file by hand. PR #47 (decision 132) hit this:
+`/api/forecast/summary` gained the Prophet comparison, and `make public-snapshot` reported "recorded 0
+answers". Two knock-on effects made it worse than one stale file. A stale *list* answer (`/api/cases`,
+`/api/deductions`, the forecast lists) also decided which detail pages were recorded, so a new case's pages
+were never recorded at all. And files for paths the app no longer asks for were never removed. Shown on the
+old code directly: with the API changed to answer 1.26, the old recorder returned 0.86 and left the file
+untouched.
+
+**Fix.** Every run asks the API for every answer and compares it byte for byte with the file on disk. A file
+is written only when it differs, and its path is listed as changed or new. Every file this run produced is
+tracked, and any other file under `snap/` is an orphan: `make public-snapshot` removes it and lists it.
+`make public-snapshot-check` writes nothing and exits 1 if anything at all is changed, missing or orphaned,
+or if `manifest.json` differs. So "is the public copy current?" is now a command with an answer, not a
+memory test. The check cannot run in CI, because CI has no loaded M5 database; it is a pre-merge step for
+any PR that changes an endpoint.
+
+**Regression tests** (`tests/test_public_snapshot.py`), against a small API whose answer the test changes:
+a changed answer is re-recorded (fails on the old behaviour); a new list item gets its detail page and a
+dropped one is pruned; check mode fails and writes nothing.
+
+**What was stale, measured.** A full re-record against the live API (3,887 answers, 154 invoice images)
+found 0 changed, 0 new and 0 orphaned files. Before PR #47, exactly one file was stale,
+`_api_forecast_summary.json`, and it was refreshed by hand in that PR. Earlier PRs had been deleting their
+changed files by hand correctly; the risk was that this relied on remembering. A second, separate
+`--check` run also matched byte for byte, which shows every recorded answer is deterministic. Without that,
+the check would raise false alarms.
+
+**Cost, stated honestly.** Re-recording everything is slower than reusing files. CPU time was about
+3 minutes. Wall-clock time could not be measured end to end, because the Mac slept on battery during both
+runs (3 h 41 min and 5 h 26 min elapsed, confirmed in `pmset -g log`). Timing endpoints one by one puts an
+awake run at roughly 10 minutes, most of it 312 case-evidence requests at about 1.6 s each.
+
+**Correction found in review, before merge.** The first version of this fix introduced a new loss. A request
+that failed (non-200, or an optional endpoint that was briefly down) was never marked as seen, so its
+existing file was pruned as an orphan. If it was a list, every detail page under it went too. The old code
+never deleted anything, so a transient outage would have cost more than before. Now, if any request failed
+this run, nothing is pruned: the orphans are printed with "pruning skipped: N request(s) failed". The
+regression test records once, makes the list endpoint return 500, and asserts every file is still there; it
+fails on the first version of this fix.
