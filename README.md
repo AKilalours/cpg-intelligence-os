@@ -2,6 +2,10 @@
 
 # CPG Intelligence OS
 
+<a href="docs/media/walkthrough.mp4"><img src="docs/media/walkthrough-preview.gif" width="760" alt="27-second preview of the walkthrough"></a>
+
+**[Watch the 2-minute walkthrough](docs/media/walkthrough.mp4)**
+
 **Reads retailer invoices · matches payments · investigates deductions · forecasts demand · finds lost sales**
 
 [![Open the live app](https://img.shields.io/badge/Open_the_live_app-28543E?style=for-the-badge)](https://akilalours.github.io/cpg-intelligence-os/)
@@ -49,7 +53,88 @@
 
 Engineers and finance practitioners are invited to [test it in 15 minutes](TESTING.md) and
 [file a report](https://github.com/AKilalours/cpg-intelligence-os/issues/new?template=user-test-report.yml).
-Reports appear here exactly as written. **No reports yet.**
+Reports appear here exactly as written.
+
+**Akil, Software / AI engineer**: public copy in a desktop browser, 2026-12-13, all five tasks done.
+Usefulness 4 / 5, trust 3 / 5. Full report: [issue #50](https://github.com/AKilalours/cpg-intelligence-os/issues/50).
+
+https://github.com/user-attachments/assets/f604140a-4798-4e19-b2ac-9f0eed854aca
+
+<details>
+<summary><b>Read Akil's report, exactly as written</b></summary>
+
+> Tester: Akil (Software / AI engineer)
+> Device: Laptop, desktop browser
+> Date: 2026-12-13
+>
+> ## TASK ANSWERS
+>
+> 1. Lost sales
+> WI_2, week of 2015-06-01 lost the most (about $5,326). The biggest items behind it are FOODS_3_444 (sold 0, usually 180, about $1K) and FOODS_3_134 (sold 0, usually 153, about $1K). Caveat: every item I saw in that week sold exactly 0, and TX_3 also spikes in the same week. That looks like a store-wide data gap or closure, not empty shelves.
+>
+> 2. Forecasts
+> HOBBIES_1_354 at TX_2: LightGBM error 0.78 vs exponential smoothing 0.36 (118% worse). This is a smooth series with a recent level shift. Smoothing follows the last few weeks closely, while one global LightGBM trained on 30,490 series pulls toward patterns from other series and uses price and calendar features. The future forecast also drops to about 45 units a week, well below anything in the past year, which I would want explained.
+>
+> 3. Promotions
+> 10% off. Across all 23,080 cuts at a 30% margin, 10% off paid back 27% of the time (1,985 of 7,388), then 15% off at 24%, 20% off at 15%, 25% off at 6%. Note: the page opens filtered to FOODS 3, not All, so my first read was 26% (711 of 2,739) for FOODS 3 only. At 30% off it shows 6 of 702 paid back, which should be impossible when the cut equals the margin (zero profit per unit). That is probably the "near 30%" band catching 28% cuts, but it should be labeled. Deeper than 30% is 0% by arithmetic alone, not a finding from the data.
+>
+> 4. Deductions
+> R-0001117 (WG, Walmart spoils, $511.47, window open until 2016-07-28). Yes, I would dispute it, but only partially: $118.03, not the full $511.47. The deciding evidence is the 1% spoils allowance on $39,343.92 invoiced = $393.44 allowed, so $511.47 - $393.44 = $118.03 over. Problem: that 1% allowance is marked "source: assumption", so the whole verdict rests on an assumed contract term, not a document on file.
+>
+> 5. Proof
+> Cash application: 868 of 984 auto-posted with 0 wrong (95% CI 0.0% to 0.4%), vs 5 wrong for the exact-reference baseline. Partly convinced. The breakdown shows auto-posting only fires on clean references (820) and typos (48). Every hard case (short pays, another invoice's number, no reference) goes to a person. So "0 wrong" mostly means it automates the easy lines and routes the rest. Also, the remittance mess types and the labels come from the same simulator, and the threshold table shows 100% precision from 0.60 to 0.99, so this test set cannot tell you whether 0.90 is the right threshold.
+>
+> ## RATINGS
+> Usefulness: 4 / 5
+> Trust: 3 / 5
+>
+> Why: the product idea is strong and the honesty is above average (the page admits where the promo-lift model and expected-deductions model failed). Trust drops because headline numbers don't match across pages, and a key deduction verdict rests on an assumed term.
+>
+> ## What worked well
+> - The arithmetic I checked is correct: break-even lift (+50%, +100%, +200%, +500%), spoils overage ($118.03), and the lost-sales total (grid sums to $879,258).
+> - The case page (verdict, evidence, replay steps, draft letter, approve/accept) is the strongest screen and makes the agent's reasoning auditable.
+> - It reports failed models honestly (promo lift model loses to no-lift; expected deductions has no lift over base rate) and does not ship them. That raises trust.
+> - Rolling held-out weeks scored once, and a frozen model, is the right setup for the forecast comparison.
+>
+> ### What was confusing, wrong, or missing?
+>
+> ## Wrong or inconsistent
+> - Wrongful disputes do not match across pages. Today and the Investigate page say "1 wrongful dispute vs the rules engine's 24". Tapping the Today card says this is report 37 (8 held-out simulated ledgers). The Proof page shows report 28 instead (agent 0 of 38 vs engine 2 of 41), and the deduction checker says 2 of 121. So the headline number cannot be checked on the Proof page. Add report 37 there, or label each population.
+> - The Promotions page opens filtered to FOODS 3, but "All 23,080" is listed first, so the payback numbers look like totals when they are not.
+> - The dispute letter for R-0001117 says "for a disputed amount of $511.47" but asks for $118.03 back. $511.47 is the claim amount, not the disputed amount. The page also says "Every number checked against the case's facts", so this slipped past the checker.
+> - In the Investigate "Disputes" list, R-0001117 shows "$511.47 Dispute". The case page shows "$118.03 back". The list should show the amount actually being disputed.
+> - Filter counts do not match list counts: "Agent and engine differ 65" lists "of 53", and "Disputes 71" lists "of 59".
+> - R-0001117 counts as "agent and engine differ" (engine: partially valid; agent: dispute $118.03), but both say the same thing: dispute the overage. If these count as disagreements, the 65 figure is inflated.
+> - Unposted cash is $197,329 (109) on Today but $159,238.20 on Cash & deductions. That may be "largest 100 in view", but the label does not say so.
+> - Today says 6 disputes are due in 14 days, while the deductions timeline uses "21 days: act now". Pick one urgency window.
+> - Planning still shows a "Forecasts and promotion analysis - Arrives in Phase 5" placeholder under working forecasts.
+>
+> ## Confusing
+> - A "Choose your workspace" modal blocks every deep link on first visit, including the task links. Someone landing from a shared link should see the page first.
+> - Lost sales grid rounds every cell to $K, so 12 cells all read "$5K". I could only find the true top week (WI_2, 2015-06-01, $5,326) by reading the page data. Show exact dollars on hover, or add a "worst week" callout.
+> - Lost sales probably counts store-wide zero-sales weeks as stock-outs (WI_2 and TX_3 in the week of 2015-06-01, where every listed item sold 0). Excluding weeks where most of a store's items are zero would cut false losses.
+> - The forecast "weighted error" metric is never defined (WRMSSE? scaled MAE?). "combo" is not explained either.
+> - In the promotions section, "paid back" is not defined, and neither is how cuts are grouped into "near X% off". Deep cuts are often clearance, which biases the payback rate.
+> - Engine vs agent: on the investigation list it is not obvious that clicking the row (not the ID) opens the case.
+> - Buttons like "Approve and post", "Dispute" and "Approve the dispute" look live on a read-only copy. A small "disabled in demo" note would help.
+>
+> ## Missing
+> - Confidence intervals beyond cash application (invoice rules, entity matching, deduction checker).
+> - Sample sizes for the entity-matching table, and why product-code rows don't sum to 100%.
+> - A note on where "assumption" contract terms come from and how a user would replace them with real agreement terms.
+> - In the evidence search, irrelevant terms rank #2 to #5 (late shipment fee, dispute window, payment terms on a spoils claim). Show only matching evidence, or show the match score.
+
+</details>
+
+#### What changed after this report
+
+| Finding | What changed | PR |
+|---|---|---|
+| Numbers disagreed across pages (wrongful disputes, filter counts, letter amount, unposted cash, urgency window, Promotions filter, Phase 5 notice) | "Agent and engine differ" no longer counts a document request (65 to 4); dispute rows show the amount asked back; the letter check refuses calling the whole claim the disputed amount; Proof shows the 8-ledger headline with populations labelled; one 21-day window | [#51](https://github.com/AKilalours/cpg-intelligence-os/pull/51) |
+| Confusing (workspace picker over shared links, $K cells, undefined metrics, buttons that look live) | Picker never opens over a deep link; exact dollars and a worst-week button; weighted error, combo and "paid back" defined; the read-only copy says its decision buttons record nothing | [#53](https://github.com/AKilalours/cpg-intelligence-os/pull/53) |
+| Missing (intervals, entity sample sizes, assumed terms, evidence ranking) | 95% intervals for the deduction checker and invoice rule; sample sizes and shares that add up; where assumed terms come from and how to replace them; evidence scores, irrelevant records dropped | [#54](https://github.com/AKilalours/cpg-intelligence-os/pull/54) |
+| Found while fixing the report: tests wrote 220 fake rows into the real model-spend ledger | Tests get their own ledger, and the test run fails if the real one changes (decision 139) | [#55](https://github.com/AKilalours/cpg-intelligence-os/pull/55) |
+| Lost sales may count store-wide zero weeks (closures) as empty shelves | Tested, rule written first: the store-closure idea was not the cause. WI_2 sold 118% of its usual that week and no real store-week fell below 69%; the gate did not ship (decision 140) | [#56](https://github.com/AKilalours/cpg-intelligence-os/pull/56) |
 
 ### Run it
 
