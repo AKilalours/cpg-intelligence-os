@@ -320,6 +320,16 @@ export interface PromoEvidence {
   depth: number[]; lift: number[]; week: string[]; item: string[]; store: string[]; temporary: boolean[];
   test: null | { test_cuts: number; mae: Record<string, number>; show_model: boolean; show_history: boolean;
     median_actual: number; median_model: number; share_actual_positive: number };
+  recommender?: null | PromoRecommenderReport;
+}
+
+export interface PromoRecommenderReport {
+  version: string; margin: number; candidates: number; top_k: number; paid_back: number; ships: boolean;
+  share_paid_back_in_top: { recommender: number; random: number; deepest: number; shallowest: number };
+  vs_random: { difference: number; ci95: [number, number]; beats: boolean };
+  vs_deepest: { difference: number; ci95: [number, number]; beats: boolean };
+  vs_shallowest_reported_only: { difference: number; ci95: [number, number]; beats: boolean };
+  auc: number | null; brier: number; brier_base_rate: number;
 }
 
 export interface ProofCard {

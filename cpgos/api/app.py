@@ -764,7 +764,8 @@ def promo_evidence(dept: str = Query("", max_length=20)) -> dict:
             "depth": [round(float(x), 3) for x in e["depth"][m]], "lift": [round(float(x), 3) for x in e["lift"][m]],
             "week": [str(x) for x in e["week"][m]], "item": [str(x) for x in e["item"][m]], "store": [str(x) for x in e["store"][m]],
             "temporary": [bool(x) for x in e["temporary"][m]],
-            "test": json.loads(rep.read_text()) if rep.exists() else None}
+            "test": json.loads(rep.read_text()) if rep.exists() else None,
+            "recommender": _file("promo-rec-1.0.0_test.json")}         # decision 144, scored once
 
 
 # ---------- Today: the proof wall (every scored result, read from stored reports; nothing typed by hand) ----------

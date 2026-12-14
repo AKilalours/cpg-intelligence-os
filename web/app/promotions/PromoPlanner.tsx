@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { PlannedCuts } from "./PlannedCuts";
 import type { ForecastBrief, ForecastSeries, PromoEvidence } from "@/lib/types";
 import { findItems, loadEvidence, loadSeries } from "./actions";
 import { nearestPoint } from "@/lib/pick";
@@ -212,11 +213,13 @@ export function PromoPlanner({ initial, items, series }: { initial: PromoEvidenc
                     <span className="h-2.5 rounded-full bg-paper"><span className="block h-full rounded-full" style={{ width: `${(v / w) * 100}%`, background: k === "model" ? RED : k === "zero" ? INK : "#8C9A2E" }} /></span>
                     <span className="text-right tabular-nums">{v.toFixed(2)}</span></div>; })}
               </div>
-              <div className="mt-3 text-xs text-muted">Mean absolute error on {ev.test.test_cuts} held-out price cuts. The model did not beat the no-lift baseline, so this page shows evidence rather than a prediction.</div>
+              <div className="mt-3 text-xs text-muted">Mean absolute error on {ev.test.test_cuts} held-out price cuts. The model did not beat the no-lift baseline, so no lift is predicted; the ranking below gives a chance of paying back instead.</div>
             </div>
           ) : null}
         </div>
       </div>
+
+      <PlannedCuts all={initial} margin={margin} depth={depth} dept={dept} />
 
       <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <ul className="space-y-1" aria-label="Items">

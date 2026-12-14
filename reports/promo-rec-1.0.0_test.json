@@ -1,0 +1,594 @@
+{
+ "version": "promo-rec-1.0.0",
+ "margin": 0.3,
+ "candidates": 167,
+ "top_k": 34,
+ "weeks": [
+  269,
+  277
+ ],
+ "history_cuts": 22913,
+ "paid_back": 28,
+ "share_paid_back_in_top": {
+  "recommender": 0.5,
+  "deepest": 0.0,
+  "shallowest": 0.4412,
+  "random": 0.1677
+ },
+ "vs_random": {
+  "difference": 0.3323,
+  "ci95": [
+   0.133,
+   0.4255
+  ],
+  "beats": true
+ },
+ "vs_deepest": {
+  "difference": 0.5,
+  "ci95": [
+   0.2647,
+   0.6176
+  ],
+  "beats": true
+ },
+ "vs_shallowest_reported_only": {
+  "difference": 0.0588,
+  "ci95": [
+   -0.1176,
+   0.1471
+  ],
+  "beats": false
+ },
+ "auc": 0.8446813977389517,
+ "brier": 0.1167,
+ "brier_base_rate": 0.1396,
+ "mean_chance": 0.1277,
+ "observed_share": 0.1677,
+ "ships": true,
+ "top_picks": [
+  {
+   "series": 21331,
+   "item": "HOUSEHOLD_1_136",
+   "store": "CA_2",
+   "dept": "HOUSEHOLD_1",
+   "depth": 0.1119,
+   "chance": 0.3481,
+   "range80": [
+    0.323,
+    0.3737
+   ],
+   "similar": 546,
+   "same_item": 6,
+   "lift": 1.2214,
+   "paid_back": true
+  },
+  {
+   "series": 261,
+   "item": "FOODS_1_028",
+   "store": "CA_2",
+   "dept": "FOODS_1",
+   "depth": 0.1611,
+   "chance": 0.3403,
+   "range80": [
+    0.3217,
+    0.3592
+   ],
+   "similar": 927,
+   "same_item": 43,
+   "lift": 5.8782,
+   "paid_back": true
+  },
+  {
+   "series": 262,
+   "item": "FOODS_1_028",
+   "store": "CA_3",
+   "dept": "FOODS_1",
+   "depth": 0.1611,
+   "chance": 0.3403,
+   "range80": [
+    0.3217,
+    0.3592
+   ],
+   "similar": 927,
+   "same_item": 43,
+   "lift": 2.057,
+   "paid_back": true
+  },
+  {
+   "series": 262,
+   "item": "FOODS_1_028",
+   "store": "CA_3",
+   "dept": "FOODS_1",
+   "depth": 0.1611,
+   "chance": 0.3403,
+   "range80": [
+    0.3217,
+    0.3592
+   ],
+   "similar": 927,
+   "same_item": 43,
+   "lift": -1.0,
+   "paid_back": false
+  },
+  {
+   "series": 422,
+   "item": "FOODS_1_044",
+   "store": "CA_3",
+   "dept": "FOODS_1",
+   "depth": 0.1611,
+   "chance": 0.3394,
+   "range80": [
+    0.3203,
+    0.3591
+   ],
+   "similar": 964,
+   "same_item": 6,
+   "lift": -1.0,
+   "paid_back": false
+  },
+  {
+   "series": 422,
+   "item": "FOODS_1_044",
+   "store": "CA_3",
+   "dept": "FOODS_1",
+   "depth": 0.1611,
+   "chance": 0.3394,
+   "range80": [
+    0.3203,
+    0.3591
+   ],
+   "similar": 964,
+   "same_item": 6,
+   "lift": -1.0,
+   "paid_back": false
+  },
+  {
+   "series": 2846,
+   "item": "FOODS_2_069",
+   "store": "TX_3",
+   "dept": "FOODS_2",
+   "depth": 0.1002,
+   "chance": 0.2954,
+   "range80": [
+    0.2827,
+    0.3083
+   ],
+   "similar": 2072,
+   "same_item": 15,
+   "lift": -1.0,
+   "paid_back": false
+  },
+  {
+   "series": 2846,
+   "item": "FOODS_2_069",
+   "store": "TX_3",
+   "dept": "FOODS_2",
+   "depth": 0.1002,
+   "chance": 0.2954,
+   "range80": [
+    0.2827,
+    0.3083
+   ],
+   "similar": 2072,
+   "same_item": 15,
+   "lift": 0.8933,
+   "paid_back": true
+  },
+  {
+   "series": 2846,
+   "item": "FOODS_2_069",
+   "store": "TX_3",
+   "dept": "FOODS_2",
+   "depth": 0.1002,
+   "chance": 0.2954,
+   "range80": [
+    0.2827,
+    0.3083
+   ],
+   "similar": 2072,
+   "same_item": 15,
+   "lift": 8.0535,
+   "paid_back": true
+  },
+  {
+   "series": 2846,
+   "item": "FOODS_2_069",
+   "store": "TX_3",
+   "dept": "FOODS_2",
+   "depth": 0.1002,
+   "chance": 0.2954,
+   "range80": [
+    0.2827,
+    0.3083
+   ],
+   "similar": 2072,
+   "same_item": 15,
+   "lift": -1.0,
+   "paid_back": false
+  },
+  {
+   "series": 23281,
+   "item": "HOUSEHOLD_1_333",
+   "store": "CA_2",
+   "dept": "HOUSEHOLD_1",
+   "depth": 0.1416,
+   "chance": 0.2567,
+   "range80": [
+    0.2326,
+    0.281
+   ],
+   "similar": 502,
+   "same_item": 6,
+   "lift": -0.5049,
+   "paid_back": false
+  },
+  {
+   "series": 15868,
+   "item": "HOBBIES_1_154",
+   "store": "WI_2",
+   "dept": "HOBBIES_1",
+   "depth": 0.1424,
+   "chance": 0.2448,
+   "range80": [
+    0.2273,
+    0.2624
+   ],
+   "similar": 930,
+   "same_item": 23,
+   "lift": 0.2357,
+   "paid_back": false
+  },
+  {
+   "series": 14091,
+   "item": "FOODS_3_800",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.1161,
+   "chance": 0.2405,
+   "range80": [
+    0.2314,
+    0.2496
+   ],
+   "similar": 3526,
+   "same_item": 55,
+   "lift": 0.7792,
+   "paid_back": true
+  },
+  {
+   "series": 14091,
+   "item": "FOODS_3_800",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.1161,
+   "chance": 0.2405,
+   "range80": [
+    0.2314,
+    0.2496
+   ],
+   "similar": 3526,
+   "same_item": 55,
+   "lift": -0.1863,
+   "paid_back": false
+  },
+  {
+   "series": 14091,
+   "item": "FOODS_3_800",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.1161,
+   "chance": 0.2405,
+   "range80": [
+    0.2314,
+    0.2496
+   ],
+   "similar": 3526,
+   "same_item": 55,
+   "lift": 0.2106,
+   "paid_back": false
+  },
+  {
+   "series": 6848,
+   "item": "FOODS_3_072",
+   "store": "WI_2",
+   "dept": "FOODS_3",
+   "depth": 0.1197,
+   "chance": 0.2396,
+   "range80": [
+    0.2306,
+    0.2487
+   ],
+   "similar": 3659,
+   "same_item": 15,
+   "lift": 0.4628,
+   "paid_back": false
+  },
+  {
+   "series": 9838,
+   "item": "FOODS_3_371",
+   "store": "WI_2",
+   "dept": "FOODS_3",
+   "depth": 0.1197,
+   "chance": 0.2396,
+   "range80": [
+    0.2306,
+    0.2487
+   ],
+   "similar": 3659,
+   "same_item": 15,
+   "lift": 0.1186,
+   "paid_back": false
+  },
+  {
+   "series": 13308,
+   "item": "FOODS_3_719",
+   "store": "WI_2",
+   "dept": "FOODS_3",
+   "depth": 0.1197,
+   "chance": 0.2396,
+   "range80": [
+    0.2306,
+    0.2487
+   ],
+   "similar": 3659,
+   "same_item": 15,
+   "lift": -1.0,
+   "paid_back": false
+  },
+  {
+   "series": 19013,
+   "item": "HOBBIES_2_049",
+   "store": "CA_4",
+   "dept": "HOBBIES_2",
+   "depth": 0.1582,
+   "chance": 0.2394,
+   "range80": [
+    0.1945,
+    0.2856
+   ],
+   "similar": 140,
+   "same_item": 0,
+   "lift": 20.2143,
+   "paid_back": true
+  },
+  {
+   "series": 19013,
+   "item": "HOBBIES_2_049",
+   "store": "CA_4",
+   "dept": "HOBBIES_2",
+   "depth": 0.1582,
+   "chance": 0.2394,
+   "range80": [
+    0.1945,
+    0.2856
+   ],
+   "similar": 140,
+   "same_item": 0,
+   "lift": 3.1362,
+   "paid_back": true
+  },
+  {
+   "series": 12748,
+   "item": "FOODS_3_662",
+   "store": "WI_2",
+   "dept": "FOODS_3",
+   "depth": 0.1197,
+   "chance": 0.2392,
+   "range80": [
+    0.2302,
+    0.2483
+   ],
+   "similar": 3660,
+   "same_item": 14,
+   "lift": -0.0992,
+   "paid_back": false
+  },
+  {
+   "series": 12748,
+   "item": "FOODS_3_662",
+   "store": "WI_2",
+   "dept": "FOODS_3",
+   "depth": 0.1197,
+   "chance": 0.2392,
+   "range80": [
+    0.2302,
+    0.2483
+   ],
+   "similar": 3660,
+   "same_item": 14,
+   "lift": -0.2706,
+   "paid_back": false
+  },
+  {
+   "series": 10162,
+   "item": "FOODS_3_404",
+   "store": "CA_3",
+   "dept": "FOODS_3",
+   "depth": 0.12,
+   "chance": 0.2357,
+   "range80": [
+    0.2268,
+    0.2446
+   ],
+   "similar": 3659,
+   "same_item": 54,
+   "lift": 2.4679,
+   "paid_back": true
+  },
+  {
+   "series": 12061,
+   "item": "FOODS_3_594",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.12,
+   "chance": 0.2338,
+   "range80": [
+    0.2249,
+    0.2426
+   ],
+   "similar": 3658,
+   "same_item": 52,
+   "lift": 45.5882,
+   "paid_back": true
+  },
+  {
+   "series": 14172,
+   "item": "FOODS_3_808",
+   "store": "CA_3",
+   "dept": "FOODS_3",
+   "depth": 0.12,
+   "chance": 0.2319,
+   "range80": [
+    0.2231,
+    0.2407
+   ],
+   "similar": 3659,
+   "same_item": 62,
+   "lift": 11.197,
+   "paid_back": true
+  },
+  {
+   "series": 15884,
+   "item": "HOBBIES_1_156",
+   "store": "TX_1",
+   "dept": "HOBBIES_1",
+   "depth": 0.133,
+   "chance": 0.2253,
+   "range80": [
+    0.2095,
+    0.2413
+   ],
+   "similar": 1083,
+   "same_item": 23,
+   "lift": -0.2862,
+   "paid_back": false
+  },
+  {
+   "series": 15553,
+   "item": "HOBBIES_1_123",
+   "store": "CA_4",
+   "dept": "HOBBIES_1",
+   "depth": 0.1266,
+   "chance": 0.2216,
+   "range80": [
+    0.207,
+    0.2362
+   ],
+   "similar": 1343,
+   "same_item": 0,
+   "lift": 1.2256,
+   "paid_back": true
+  },
+  {
+   "series": 16140,
+   "item": "HOBBIES_1_183",
+   "store": "CA_1",
+   "dept": "HOBBIES_1",
+   "depth": 0.1266,
+   "chance": 0.2216,
+   "range80": [
+    0.207,
+    0.2362
+   ],
+   "similar": 1343,
+   "same_item": 0,
+   "lift": 2.1855,
+   "paid_back": true
+  },
+  {
+   "series": 16147,
+   "item": "HOBBIES_1_183",
+   "store": "WI_1",
+   "dept": "HOBBIES_1",
+   "depth": 0.1266,
+   "chance": 0.2216,
+   "range80": [
+    0.207,
+    0.2362
+   ],
+   "similar": 1343,
+   "same_item": 0,
+   "lift": 1.6546,
+   "paid_back": true
+  },
+  {
+   "series": 17682,
+   "item": "HOBBIES_1_340",
+   "store": "CA_3",
+   "dept": "HOBBIES_1",
+   "depth": 0.1266,
+   "chance": 0.2216,
+   "range80": [
+    0.207,
+    0.2362
+   ],
+   "similar": 1343,
+   "same_item": 0,
+   "lift": -0.2586,
+   "paid_back": false
+  },
+  {
+   "series": 17687,
+   "item": "HOBBIES_1_340",
+   "store": "WI_1",
+   "dept": "HOBBIES_1",
+   "depth": 0.1266,
+   "chance": 0.2216,
+   "range80": [
+    0.207,
+    0.2362
+   ],
+   "similar": 1343,
+   "same_item": 0,
+   "lift": 1.7184,
+   "paid_back": true
+  },
+  {
+   "series": 7861,
+   "item": "FOODS_3_174",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.1296,
+   "chance": 0.2202,
+   "range80": [
+    0.212,
+    0.2286
+   ],
+   "similar": 4130,
+   "same_item": 3,
+   "lift": 1.7655,
+   "paid_back": true
+  },
+  {
+   "series": 7861,
+   "item": "FOODS_3_174",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.1296,
+   "chance": 0.2202,
+   "range80": [
+    0.212,
+    0.2286
+   ],
+   "similar": 4130,
+   "same_item": 3,
+   "lift": 0.3146,
+   "paid_back": false
+  },
+  {
+   "series": 7861,
+   "item": "FOODS_3_174",
+   "store": "CA_2",
+   "dept": "FOODS_3",
+   "depth": 0.1296,
+   "chance": 0.2202,
+   "range80": [
+    0.212,
+    0.2286
+   ],
+   "similar": 4130,
+   "same_item": 3,
+   "lift": 0.989,
+   "paid_back": true
+  }
+ ]
+}
