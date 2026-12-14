@@ -2539,3 +2539,31 @@ connection per request is the limit, so a pool or more workers would be the next
 The same-day finding is about ordering, not leakage: two claims on one remittance arrive together, and claim
 number order is not proof one was known first. Onboarding the fixed-width remittance layout passed its three
 checks and took 2 minutes 39 seconds of elapsed time with a coding assistant (`docs/onboarding_walkthrough.md`).
+
+## 143. Durable, idempotent agent runs and a per-case audit export (rule written 2026-12-14, before any code)
+
+**The gap today.** `investigate()` writes every calculation row in one transaction, then `save()` writes the cases
+and audit events in another. A run killed between the two leaves calculation rows with no case, and running again
+writes them a second time. Nothing marks which claims a run already finished, so a rerun after a crash repeats all
+of them.
+
+**What changes.** An agent run becomes rows in Postgres (migration 0026): `agent_run` (what was asked, by which
+agent version, status) and `agent_step` (one per claim, with an idempotency key). The key is a hash of the run,
+the agent version and the claim, and it is unique in the database. One step does all of its work in **one
+transaction**: the agent's tool reads, its calculation rows, the case, the audit event, and marking the step done.
+A kill before that commit leaves nothing behind; a kill after it leaves a finished step that the resumed run skips.
+A second process trying the same step is refused by the unique key, not by luck.
+
+**Test, pass or fail.** On the test ledger, an uninterrupted run is the reference. Then, for every step k of the
+run and for both moments (after the step's writes but before its commit, and just after its commit), the run is
+killed at step k and resumed. Pass only if, every time, the resulting records are **identical** to the reference:
+the same calculation rows (kind, inputs, result), the same cases (claim, status), the same audit events (action,
+payload), with no duplicates, compared without database ids or clock times. At least one kill per moment is a real
+`SIGKILL` of a separate process, not only an exception. A run started twice under the same key does the work once.
+
+**Audit export.** `GET /api/cases/{id}/audit` returns, for one case: the run and step that produced it (with the
+idempotency key), every input the agent read (tool, parameters, rows returned), the agent version, the model and
+prompt version of any letter, every check result (the engine's assessment, the letter's verification), every human
+decision with the reviewer's name, and a timestamp on each. Pass: all 936 design cases export with each of those
+fields present where it applies, and the export of a case created before this change says so instead of inventing a
+run. UI: an "Audit trail" tab on each case.
