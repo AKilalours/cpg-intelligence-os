@@ -2369,3 +2369,31 @@ retriever is unchanged from how it was scored (decisions 123 to 125).
   meaningful word with the claim (stopwords do not count), shows each one's score, and folds the rest into
   "N other records searched, no shared words". Retrieval and its scores are unchanged: this is what the page
   shows, not what the agent uses.
+
+## 139. Tests wrote fake spend into the real hosted-model ledger: root cause, fix, and cleanup
+
+**Found** while setting up a second checkout for the issue #50 fixes. A stray `llm_spend.jsonl` there held two
+spend rows timestamped at that checkout's two test runs. The real ledger (`data/processed/llm_spend.jsonl`,
+which the budget check sums against `CPGOS_LLM_BUDGET_USD`) held **220** identical rows: claude-sonnet-5-5,
+1,500 input and 20 output tokens, $0.0032, "vision extraction". Together that is **$0.704 of spend that never
+happened**, so the budget had been reporting $6.649140 spent instead of the real $5.945140. No money was
+spent: the rows came from a fake HTTP response.
+
+**Root cause.** `tests/test_llm.py::test_anthropic_key_is_sent_only_in_the_header_and_never_recorded` builds
+`Anthropic()` with no ledger and returns a fake 200 with that usage, so the provider recorded the cost into the
+default ledger. Behind it sat a second trap. `budget.cap/spent/check/record` took the real path as a
+*default argument* (`ledger: Path = LEDGER`), bound once at import, and `Anthropic.__init__` copied it too, so
+even a test that redirected `budget.LEDGER` could not stop a write.
+
+**Fix.** Every budget function looks `LEDGER` up when called (`ledger: Path | None = None`), and the provider
+keeps `None` until a call. `tests/conftest.py` gives every test its own empty ledger (an autouse fixture). It
+also records the real ledger's size and modification time when the session starts, and fails the session if
+either has changed at the end, whatever wrote it. `tests/test_ledger_isolation.py` checks the exact path that
+wrote the 220 rows. Run against the old `budget.py` in a separate checkout with no link to the real data, the
+regression test failed and the session guard fired. On the fix, all 693 tests pass with nothing deselected,
+and the real ledger's size and modification time are unchanged by the run.
+
+**Cleanup, approved by the owner.** The real ledger was copied to `local_runs/llm_spend.backup-2026-12-13.jsonl`
+(byte-identical, not committed). Exactly the 220 rows matching that signature were removed, and every other
+line was kept byte for byte (no real row had 1,500 input tokens). 1,531 rows became 1,311, and recorded spend
+is now $5.945140 (`budget.spent()`).

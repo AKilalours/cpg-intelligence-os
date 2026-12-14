@@ -30,7 +30,7 @@ class Anthropic:
     def __init__(self, model: str | None = None, timeout: float = 120.0, ledger=None):
         self.model = model or config.get("CPGOS_CLAUDE_MODEL", DEFAULT_MODEL)
         self.timeout = timeout
-        self.ledger = ledger or budget.LEDGER
+        self.ledger = ledger          # None: budget looks the ledger up at each call, so tests can redirect it
 
     def _estimate_input_tokens(self, req: LLMRequest) -> int:
         import io

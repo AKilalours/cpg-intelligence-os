@@ -43,6 +43,32 @@ def _url_for(dbname: str) -> str:
     return f"{base}/{dbname}" + (f"?{query}" if query else "")
 
 
+# The real spend ledger, and its state when the test session began. A test once wrote 220 fake spend rows into it
+# (docs/decisions.md 139): every test now gets its own ledger, and the session fails if the real one changes.
+from cpgos.llm import budget as _budget  # noqa: E402
+
+REAL_LEDGER = _budget.LEDGER
+
+
+def _ledger_state():
+    return (REAL_LEDGER.stat().st_size, REAL_LEDGER.stat().st_mtime_ns) if REAL_LEDGER.exists() else None
+
+
+_LEDGER_AT_START = _ledger_state()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if _ledger_state() != _LEDGER_AT_START:
+        session.exitstatus = 1
+        print(f"\nFAILED: tests changed the real spend ledger {REAL_LEDGER}; a test must never write it")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_spend_ledger(tmp_path, monkeypatch):
+    """No test may write the real spend ledger: each one gets a fresh, empty one."""
+    monkeypatch.setattr(_budget, "LEDGER", tmp_path / "isolated_llm_spend.jsonl")
+
+
 @pytest.fixture(autouse=True)
 def _isolate_processed_data(tmp_path, monkeypatch):
     """No test may write into the real data/processed folder."""
