@@ -295,19 +295,27 @@ def investigate(conn: psycopg.Connection, deduction_ids: list[int] | None = None
 
 def save(conn: psycopg.Connection, findings: list[Finding]) -> int:
     """One case per claim and an audit event with the full reasoning, as the agent role."""
-    status = {"accept": "awaiting_approval", "dispute": "awaiting_approval", "request": "awaiting_evidence"}
     with conn.transaction():
         conn.execute("SET LOCAL ROLE cpgos_agent")
         for f in findings:
-            case = conn.execute("""INSERT INTO investigation_case (case_type, deduction_id, status)
-                                   VALUES ('deduction', %s, %s) RETURNING case_id""",
-                                (f.deduction_id, status[f.action])).fetchone()[0]
-            body = {k: v for k, v in asdict(f).items() if k not in ("calculation_ids",)}
-            conn.execute("""INSERT INTO audit_event (case_id, actor_type, actor_id, action, calculation_ids, payload,
-                                                     model_version)
-                            VALUES (%s, 'agent', %s, 'recommendation', %s, %s, NULL)""",
-                         (case, AGENT_VERSION, f.calculation_ids, Jsonb(_json(body))))
+            save_one(conn, f)
     return len(findings)
+
+
+STATUS = {"accept": "awaiting_approval", "dispute": "awaiting_approval", "request": "awaiting_evidence"}
+
+
+def save_one(conn: psycopg.Connection, f: Finding) -> int:
+    """The case and its audit event for one finding, inside the caller's transaction and role. Returns the case."""
+    case = conn.execute("""INSERT INTO investigation_case (case_type, deduction_id, status)
+                           VALUES ('deduction', %s, %s) RETURNING case_id""",
+                        (f.deduction_id, STATUS[f.action])).fetchone()[0]
+    body = {k: v for k, v in asdict(f).items() if k not in ("calculation_ids",)}
+    conn.execute("""INSERT INTO audit_event (case_id, actor_type, actor_id, action, calculation_ids, payload,
+                                             model_version)
+                    VALUES (%s, 'agent', %s, 'recommendation', %s, %s, NULL)""",
+                 (case, AGENT_VERSION, f.calculation_ids, Jsonb(_json(body))))
+    return case
 
 
 def _json(x):

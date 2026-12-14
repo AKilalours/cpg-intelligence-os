@@ -24,7 +24,7 @@ export function ContextPanel({ c }: { c: CaseContext }) {
                 <span>{f.label}</span>
                 {s.newest ? <span>· newest {s.newest}</span> : null}
               </div>
-              <p className="mt-1 text-[11px] text-muted">known from {s.rule}</p>
+              <p className="mt-1 text-[11px] text-muted">{s.key === "terms" ? "agreement terms carry no date on file" : `known from ${s.rule}`}</p>
             </li>
           );
         })}

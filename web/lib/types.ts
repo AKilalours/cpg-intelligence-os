@@ -365,3 +365,22 @@ export interface CaseContext {
   case_id: number; claim_number: string; version: string; as_of: string; claim_arrived: string;
   claim_received: boolean; sources: ContextSource[];
 }
+
+export interface AuditExport {
+  version: string;
+  case: { case_id: number; claim_number: string; status: string; opened_at: string; deduction_id: number;
+          amount: string; deduction_status: string };
+  produced_by: { agent_version: string | null; run_key?: string; run_id?: number; step?: number;
+                 idempotency_key?: string; started_at?: string; finished_at?: string; note?: string };
+  inputs: { tool: string; params: string[]; rows: number }[];
+  recommendation: null | { action: string; reason: string; recoverable: string; request: string | null;
+                           agent_version: string; at: string };
+  calculations: { calculation_id: number; kind: string; formula_version: string; result: string; created_at: string }[];
+  checks: {
+    engine: { engine_version: string; verdict: string; rule: string; recoverable_amount: string | null; created_at: string }[];
+    letters: { model: string | null; model_version: string | null; prompt_version: string | null;
+               numbers_not_in_the_facts: string[] | null; passed: boolean; at: string }[];
+  };
+  human_decisions: { reviewer: string; action: string; note: string | null; at: string }[];
+  timeline: { at: string; actor: string; who: string | null; action: string }[];
+}

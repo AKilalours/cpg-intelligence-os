@@ -898,6 +898,18 @@ def case_context(case_id: int, as_of: date | None = Query(None, description="YYY
     return d
 
 
+from cpgos.agent import audit as _audit  # noqa: E402
+
+
+@app.get("/api/cases/{case_id}/audit")
+def case_audit(case_id: int, conn: psycopg.Connection = Depends(get_conn)):
+    """Everything behind one case, for an auditor: run and step, inputs, versions, checks, people (decision 143)."""
+    d = _audit.export(conn, case_id)
+    if d is None:
+        raise HTTPException(404, f"no case {case_id}")
+    return d
+
+
 @_lru(maxsize=1)
 def _stp_items(_key: str):
     """The design world's would-be automatic postings with the answer key, loaded once per process."""

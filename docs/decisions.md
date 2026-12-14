@@ -2567,3 +2567,16 @@ prompt version of any letter, every check result (the engine's assessment, the l
 decision with the reviewer's name, and a timestamp on each. Pass: all 936 design cases export with each of those
 fields present where it applies, and the export of a case created before this change says so instead of inventing a
 run. UI: an "Audit trail" tab on each case.
+
+**Result (2026-12-14, audit export report 56).** The kill test passed on the test ledger's 48 claims: killed at every
+step, once before and once just after each step's commit (96 kill-and-resume runs), and by a real `SIGKILL` of a
+separate process at the first, middle and last step at both moments (6 more), the calculation rows, cases and audit
+events always equalled the uninterrupted run's, with nothing written twice. The same run started twice did the work
+once; a second writer on the same key waited and was then refused; resuming under a different agent version is
+refused. A further test shows the gap was real: the old path, killed between `investigate()` and `save()` and run
+again, wrote every calculation row twice, and those rows cannot be deleted (calculations are append-only). Agent
+scoring (`scripts/finance.py agent-score`) now runs through the durable runner. The audit export passed on all 936
+design cases, 0 with a missing field: 1,957 agent reads and 226 calculations traced, 240 cases with a checked letter.
+None of the 936 has a run record (all were made before this change, and each export says so) and none has a person's
+decision yet. The case page's context panel now says "agreement terms carry no date on file" instead of the awkward
+"known from no date on file" (decision 142's wording fix).
