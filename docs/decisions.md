@@ -2614,3 +2614,28 @@ the base rate; and mean predicted chance against the observed share.
 lift -19.7%, 42% lifted sales. Their payback has never been computed or shown. The deepest-discount baseline is
 easy by arithmetic (most cuts of 25% or more cannot pay back at a 30% margin), so the random baseline is the real
 bar, and the shallowest-first comparison is the honest test of the history.
+
+**Result (scored once, 2026-12-14, reports/promo-rec-1.0.0_test.json).** Before scoring, the design window (the 612
+cuts in the 8 weeks before the test, history before them) said the recommender would **not** beat random: 21.1%
+of its top picks paid back against 20.9%, interval -6 to +7 points, and ranking by the shallowest cut did better
+(30.9%). Looking at why: 85% of its picks were driven by the item's own earlier cuts, and those paid back only 17%;
+an item's past cuts do not predict its next one (as decision 108 found for lift). Nothing was changed: the rule
+said nothing tuned. One code fix came before any score: an item's own earlier cut was also being counted in the
+department set (four times, not three); the code was made to match this rule.
+
+Then, once, on the 167 held-out cuts (28 paid back) at a 30% margin, top 34 picks:
+
+| Policy | Share of top picks that paid back | Recommender minus it (95% interval) |
+|---|---|---|
+| **This ranking** | **50.0%** | |
+| Random choice | 16.8% | **+33 points (+13 to +43): beats** |
+| Always the deepest discount | 0.0% | **+50 points (+26 to +62): beats** |
+| Always the shallowest discount (reported only) | 44.1% | +6 points (-12 to +15): not distinguishable |
+
+AUC 0.84; Brier 0.117 against 0.140 for always predicting the base rate; mean chance 12.8% against 16.8% observed.
+**By the rule it ships.** Read honestly: almost all of the gain is the break-even arithmetic (shallow cuts need less
+lift), which the shallowest-first ranking gets without any history; the history's own contribution is not shown
+by these 167 cuts, and the design window disagreed with the test window on the size of the win. The Promotions page
+says so beside the ranking. Shipped: "Planned cuts, ranked" on the Promotions page, computed in the browser by the
+same rule over the 23,080 real cuts (`web/lib/recommend.ts`, tested against the Python rule and SciPy's Beta
+quantiles), each cut with its break-even, its chance, an 80% range and how many similar cuts it rests on.
