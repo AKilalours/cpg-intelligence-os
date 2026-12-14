@@ -20,14 +20,21 @@ const OP_LABEL: Record<string, string> = {
 function pct(r: Rate): string {
   return r.rate === null ? "n/a" : `${Math.round(r.rate * 1000) / 10}%`;
 }
+const share = (k: number, n: number) => (n ? `${Math.round((k / n) * 1000) / 10}%` : "n/a");
+const ci = (r: Rate) => (r.ci95 ? `95% interval ${Math.round(r.ci95[0] * 1000) / 10}% to ${Math.round(r.ci95[1] * 1000) / 10}%` : "no interval");
 
+// Right, wrong (both automatic) and sent to a person add up to every variant; precision is right ÷ (right +
+// wrong), a different denominator, which is why the old columns did not sum to 100% (tester report, issue #50).
 function MethodRow({ s, shipped }: { s: MethodScore; shipped: boolean }) {
+  const wrong = s.precision.n - s.precision.k;
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-3 rounded-lg px-3 py-2 text-sm ${shipped ? "bg-forest/10" : ""}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_6.5rem] items-center gap-3 rounded-lg px-3 py-2 text-sm ${shipped ? "bg-forest/10" : ""}`}>
       <span className="truncate">{METHOD_LABEL[s.method] ?? s.method}{shipped ? " (shipped)" : ""}</span>
-      <span className="text-right tabular-nums">{pct(s.precision)}</span>
-      <span className="text-right tabular-nums">{pct(s.recall)}</span>
-      <span className="text-right tabular-nums text-muted">{pct(s.review_rate)}</span>
+      <span className="text-right tabular-nums" title={`${s.recall.k} of ${s.n}; ${ci(s.recall)}`}>{share(s.recall.k, s.n)}</span>
+      <span className={`text-right tabular-nums ${wrong ? "text-debit" : ""}`} title={`${wrong} of ${s.n}`}>{share(wrong, s.n)}</span>
+      <span className="text-right tabular-nums text-muted" title={`${s.review_rate.k} of ${s.n}; ${ci(s.review_rate)}`}>{share(s.review_rate.k, s.n)}</span>
+      <span className="text-right tabular-nums" title={ci(s.precision)}>
+        {pct(s.precision)} <span className="text-xs text-muted">{s.precision.k}/{s.precision.n}</span></span>
     </div>
   );
 }
@@ -68,9 +75,11 @@ export function EntityProof({ r }: { r: EntityReport }) {
       </p>
       {(["name", "code"] as const).map((kind) => (
         <div key={kind} className="mb-6">
-          <div className="mb-2 text-sm font-bold">{kind === "name" ? "Retailer and distributor names" : "Product codes"}</div>
-          <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] gap-3 px-3 text-xs text-muted">
-            <span /><span className="text-right">Precision</span><span className="text-right">Recall</span><span className="text-right">To a person</span>
+          <div className="mb-2 text-sm font-bold">{kind === "name" ? "Retailer and distributor names" : "Product codes"}
+            <span className="ml-2 font-normal text-muted">{Object.values(b.scores[kind])[0]?.n.toLocaleString()} held-out variants</span></div>
+          <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_6.5rem] gap-3 px-3 text-xs text-muted">
+            <span /><span className="text-right">Right, automatic</span><span className="text-right">Wrong, automatic</span>
+            <span className="text-right">To a person</span><span className="text-right">Precision</span>
           </div>
           <div className="grid gap-1">
             {Object.values(b.scores[kind]).map((s) => <MethodRow key={s.method} s={s} shipped={s.method === b.shipped} />)}
@@ -88,6 +97,10 @@ export function EntityProof({ r }: { r: EntityReport }) {
         ))}
       </div>
       <p className="mt-4 text-sm text-muted">
+        The first three columns add up to every variant. Precision counts only what was matched automatically:
+        right ÷ (right + wrong). Hover a figure for its count and 95% interval.
+      </p>
+      <p className="mt-2 text-sm text-muted">
         No method reaches 100% precision on codes: a single-digit typo of one real SKU can land on a
         different real SKU. Not yet wired into a live decision; a scored, honest capability.
       </p>

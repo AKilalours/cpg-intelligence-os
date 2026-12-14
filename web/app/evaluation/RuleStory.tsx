@@ -7,11 +7,15 @@ export type RulePoint = {
   policy: string;
   invoices: number;
   wrong: number;
-  accepted_correct: { k: number; n: number; rate: number | null };
-  straight_through: { k: number; n: number; rate: number | null };
-  straight_through_complete: { k: number; n: number; rate: number | null } | null;
+  accepted_correct: { k: number; n: number; rate: number | null; ci95?: [number, number] | null };
+  straight_through: { k: number; n: number; rate: number | null; ci95?: [number, number] | null };
+  straight_through_complete: { k: number; n: number; rate: number | null; ci95?: [number, number] | null } | null;
   review_fields_per_invoice: number | null;
 };
+
+// The stored 95% interval, shown beside every rate (tester report, issue #50: intervals were shown only for cash).
+const ci = (r: { ci95?: [number, number] | null }, d = 1) =>
+  r.ci95 ? ` · 95% interval ${(r.ci95[0] * 100).toFixed(d)}% to ${(r.ci95[1] * 100).toFixed(d)}%` : "";
 
 // What changed in each version, in one line. The numbers come from the stored reports.
 const LESSON: Record<string, string> = {
@@ -67,9 +71,9 @@ export function RuleStory({ points }: { points: RulePoint[] }) {
       <p key={`l${i}`} className="mb-8 max-w-2xl animate-land font-serif text-2xl font-light text-paper md:text-3xl">{LESSON[p.policy] ?? short(p.policy)}</p>
 
       <div className="grid gap-8 md:grid-cols-3">
-        <Meter label="accepted values right" value={acc} text={`${acc.toFixed(2)}%`} min={97} sub={`${p.accepted_correct.k.toLocaleString()} of ${p.accepted_correct.n.toLocaleString()} · scale 97 to 100%`} />
+        <Meter label="accepted values right" value={acc} text={`${acc.toFixed(2)}%`} min={97} sub={`${p.accepted_correct.k.toLocaleString()} of ${p.accepted_correct.n.toLocaleString()}${ci(p.accepted_correct, 2)} · scale 97 to 100%`} />
         <Meter label={p.straight_through_complete ? "complete invoices, no person needed" : "invoices, no person needed"} value={stp} text={`${stp.toFixed(1)}%`} min={0}
-               sub={`${(p.straight_through_complete ?? p.straight_through).k} of ${(p.straight_through_complete ?? p.straight_through).n}`} />
+               sub={`${(p.straight_through_complete ?? p.straight_through).k} of ${(p.straight_through_complete ?? p.straight_through).n}${ci(p.straight_through_complete ?? p.straight_through)}`} />
         <div>
           <div className="font-serif text-5xl font-light">{p.wrong}</div>
           <div className="mt-1 text-sm text-paper/80">values accepted wrong</div>
