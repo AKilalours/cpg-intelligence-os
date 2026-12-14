@@ -2520,3 +2520,22 @@ trailer records) gets a contract, a parser, validation with quarantine, and a lo
 payments in that layout loads back to the same lines, a broken line is quarantined, and a file whose trailer
 total disagrees is rejected whole. The elapsed time from first sketch to loaded-and-matched is recorded in
 `docs/onboarding_walkthrough.md`, as measured, not estimated.
+
+**Result (scored once, 2026-12-14, eval report 55, context-1.0.0).** The first run crashed before producing any
+number, on two bugs: the API's dict-row connection unpacked a row's keys instead of its values, and the agent
+role leaked out of the service into the checker's next query. Both are fixed, with a regression test that fails on the old
+code. Then, once:
+
+| | Result | Bar |
+|---|---|---|
+| Point-in-time, 1,000 random (case, as-of) pairs over 936 cases | **0** leaks, **0** missing counts, 21,928 records returned | 0 and 0: **passed** |
+| Today's agent at each claim's arrival | **2 of 312 claims** (6 of 936 cases, one per agent version) read an earlier-numbered claim on the same promotion that arrived **the same day**; none read a record from a later day | reported, not a gate |
+| Latency, 1 concurrent client | p50 20 ms, p95 31 ms | |
+| Latency, 8 concurrent clients | p50 34 ms, **p95 53 ms**, 224 requests/s | p95 at most 300 ms: **passed** |
+| Latency, 32 concurrent clients | p50 151 ms, p95 235 ms, 208 requests/s | |
+
+At 32 clients throughput stops rising (208 vs 224 requests per second): one API process opening a database
+connection per request is the limit, so a pool or more workers would be the next step, not faster queries.
+The same-day finding is about ordering, not leakage: two claims on one remittance arrive together, and claim
+number order is not proof one was known first. Onboarding the fixed-width remittance layout passed its three
+checks and took 2 minutes 39 seconds of elapsed time with a coding assistant (`docs/onboarding_walkthrough.md`).
