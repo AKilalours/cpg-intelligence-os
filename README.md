@@ -39,6 +39,9 @@
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
 | Outside judge (TruLens) vs our number check | number check **60/60** invented numbers, 0 false alarms; judge 1/60 (registered rule) | planted errors in 60 real letters; decision 135 |
 | dbt analytics models | **16** models, **107** tests pass on the real database | runs as a read-only role; lineage in docs/dbt.md |
+| Tracing every model call | one span per call (model, build, tokens, latency) under its verification result | self-hosted Phoenix; LangSmith only if a key is set; decisions 135, 141 |
+| First outside tester (issue #50) | every finding traced to a cause: 4 fix PRs (#51, #53, #54, #56) | "agent and engine differ" 65 → **4**; a letter check for amounts called "disputed" |
+| Lost-sales store-gap gate | **not shipped**: hid **0** of 89,245 planted stock-outs, but found **no** real store-wide gap | scored once on new seeds; lowest store-week 69% of usual; decision 140 |
 | Lost sales | **50.9%** of test stock-out value found | 0.7% of real weeks flagged |
 | Promotion lift model | **not shipped**: lost to a no-lift baseline | break-even evidence shown instead |
 
