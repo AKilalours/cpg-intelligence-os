@@ -2456,3 +2456,20 @@ week), not because the store closed. "Every item I saw sold 0" is a selection ef
 flagged items, and an item is flagged by selling far below its usual amount. The underlying caution stands and is
 already on the page: some flags will be data problems rather than empty shelves, and only a brand's on-hand
 inventory feed could tell the two apart (decision 117, open).
+
+## 141. An optional LangSmith exporter: the same traces, only when a key is set
+
+LangSmith's free Developer plan needs no card to send traces: "Personal organizations are limited to 5,000 free
+traces per month until a credit card is added" (LangSmith billing docs, checked 2026-12-13). Its pricing page
+also says "Free for new users until 12/31", so the free terms may change after that date. With no card on file,
+nothing can be billed.
+
+`cpgos/tracing.py` builds one OpenTelemetry provider with up to two exporters. The local Phoenix exporter is
+added when `CPGOS_TRACING=phoenix` (decision 135). The LangSmith exporter
+(`https://api.smith.langchain.com/otel/v1/traces`, headers `x-api-key` and `Langsmith-Project: cpgos`) is added
+**only when `LANGSMITH_API_KEY` is set**. With neither, there is no provider and nothing is sent anywhere, which
+is the default and what CI runs. The key reaches only the LangSmith exporter's header: never Phoenix, a span, a
+log or a file. Tests use a fake key and a recording stand-in for the exporter, so they make no network call and
+need no account. They check: no key means no LangSmith exporter; a key means both destinations, with the key only
+in LangSmith's header; and the key never appears in a span's attributes. Not exercised against the live service
+from here: that needs an account and a key, which only the owner can create.

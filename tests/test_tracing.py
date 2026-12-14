@@ -94,3 +94,46 @@ def test_an_agent_claim_span_records_what_the_agent_decided(spans, conn):
     a = _by_name(spans)["agent.claim"].attributes
     assert a["cpgos.agent_version"] == MODEL_AGENT_VERSION and a["cpgos.action"] == out[0].action == "request"
     assert a["cpgos.engine_verdict"] == out[0].engine_verdict and a["cpgos.deduction_id"] == did
+
+
+FAKE_KEY = "lsv2-test-NOT-A-REAL-KEY"
+
+
+@pytest.fixture
+def exporters(monkeypatch):
+    """Record what our code asks the OTLP exporter for, without relying on the exporter's private fields."""
+    import opentelemetry.exporter.otlp.proto.http.trace_exporter as otlp
+    from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
+    made = []
+
+    class Recording(SpanExporter):
+        def __init__(self, endpoint=None, headers=None, **kw):
+            made.append({"endpoint": endpoint, "headers": headers or {}})
+
+        def export(self, spans):
+            return SpanExportResult.SUCCESS
+    monkeypatch.setattr(otlp, "OTLPSpanExporter", Recording)
+    return made
+
+
+def test_without_a_key_nothing_is_sent_to_langsmith(exporters):
+    """Decision 141: no key, no LangSmith. Neither destination on: no provider at all (nothing is sent)."""
+    assert tracing.build_provider(phoenix=False, langsmith_key=None) is None and exporters == []
+    tracing.build_provider(phoenix=True, langsmith_key=None).shutdown()
+    assert [e["endpoint"] for e in exporters] == [tracing.DEFAULT_ENDPOINT]
+
+
+def test_with_a_key_the_same_spans_also_go_to_langsmith(exporters):
+    tracing.build_provider(phoenix=True, langsmith_key=FAKE_KEY).shutdown()
+    by = {e["endpoint"]: e for e in exporters}
+    assert set(by) == {tracing.DEFAULT_ENDPOINT, tracing.LANGSMITH_ENDPOINT}
+    assert by[tracing.LANGSMITH_ENDPOINT]["headers"] == {"x-api-key": FAKE_KEY, "Langsmith-Project": "cpgos"}
+    assert by[tracing.DEFAULT_ENDPOINT]["headers"] == {}               # the key never goes to Phoenix
+
+
+def test_the_key_never_lands_in_a_span(spans, tmp_path, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_API_KEY", FAKE_KEY)
+    rec = Recorder(Fake("hello"), "auto", tmp_path)
+    rec.complete(LLMRequest(system="sys", prompt="say hello"))
+    for s in spans.get_finished_spans():
+        assert FAKE_KEY not in str(dict(s.attributes))
