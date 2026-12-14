@@ -139,10 +139,120 @@ def cmd_publish() -> int:
     return 0
 
 
+# ---------- 1.1.0: the store-wide gap gate (docs/decisions.md 140) ----------
+
+GATE_VERSION = "anomaly-1.1.0"
+GATE_REPORT = ROOT / "reports" / f"{GATE_VERSION}_test.json"
+SECOND_LOOK = ROOT / "reports" / f"{GATE_VERSION}_second_look.json"
+NEW_SEEDS = range(3, 11)          # seeds 1 (design) and 2 (the 1.0.0 test) were already used; these never were
+
+
+def _shipped_thresholds() -> tuple[str, float]:
+    """The shipped detector and threshold, from the committed 1.0.0 test report (unchanged in 1.1.0)."""
+    r = json.loads(REPORT.read_text())
+    return r["chosen"], r["thresholds"][r["chosen"]]
+
+
+def gate_shipped() -> bool:
+    return GATE_REPORT.exists() and json.loads(GATE_REPORT.read_text()).get("ships") is True
+
+
+def cmd_gate_score() -> int:
+    """Fresh, once: old and new on the same 8 test weeks, stock-outs planted with seeds never used before."""
+    if GATE_REPORT.exists():
+        print(f"already scored ({GATE_REPORT.relative_to(ROOT)}); new seeds are used once")
+        return 0
+    k, th = _shipped_thresholds()
+    w = data.load()
+    T = w.test_start
+    weeks = range(T, T + data.HORIZON)
+    stocked = ~np.isnan(w.price)
+    mu = np.stack([an.expected(w.units, t) for t in weeks], axis=1)
+    per_seed, tot = {}, {"planted": 0, "old_caught": 0, "new_caught": 0, "stake": 0.0, "old_dollars": 0.0, "new_dollars": 0.0}
+    for seed in NEW_SEEDS:
+        U, planted = an.inject(w.units, w.price, weeks, 0.3, np.random.default_rng(seed))
+        P = planted[:, weeks.start:weeks.stop]
+        s = an.score_weeks(U, stocked, weeks)[k]
+        old = np.nan_to_num(s, nan=-1) > th
+        gap = an.store_gaps(U, w.store, weeks)
+        new = old & ~gap
+        stake = np.nan_to_num(mu * w.price[:, weeks.start:weeks.stop]) * P
+        row = {"planted": int(P.sum()), "old_caught": int(old[P].sum()), "new_caught": int(new[P].sum()),
+               "hidden_by_gate": int((old & gap)[P].sum()), "gap_store_weeks": int(len({(st, j) for st, j in
+               zip(w.store[np.where(gap)[0]], np.where(gap)[1])})),
+               "stake": float(stake.sum()), "old_dollars": float((stake * old).sum()), "new_dollars": float((stake * new).sum())}
+        per_seed[seed] = row
+        for key in tot:
+            tot[key] += row[key]
+        print(f"   seed {seed}: planted {row['planted']}, caught old {row['old_caught']} new {row['new_caught']}, "
+              f"hidden by gate {row['hidden_by_gate']}, gap store-weeks {row['gap_store_weeks']}", flush=True)
+    pooled = {"caught_old": tot["old_caught"] / tot["planted"], "caught_new": tot["new_caught"] / tot["planted"],
+              "dollars_old": tot["old_dollars"] / tot["stake"], "dollars_new": tot["new_dollars"] / tot["stake"]}
+    drop = pooled["dollars_old"] - pooled["dollars_new"]
+    body = {"version": GATE_VERSION, "detector": k, "threshold": th, "gap_share": an.GAP_SHARE,
+            "gap_lookback_weeks": an.GAP_LOOKBACK, "seeds": list(NEW_SEEDS),
+            "weeks": [str(w.weeks[weeks.start]), str(w.weeks[weeks.stop - 1])], "per_seed": per_seed,
+            "pooled": {k2: round(v, 6) for k2, v in pooled.items()}, "dollar_catch_drop": round(drop, 6),
+            "passes_cost_rule": drop <= 0.01}
+    GATE_REPORT.write_text(json.dumps(body, indent=1))
+    print(f"{GATE_VERSION} fresh score on new seeds {list(NEW_SEEDS)}: planted dollars caught old "
+          f"{pooled['dollars_old']:.2%} new {pooled['dollars_new']:.2%} (drop {drop:.2%}); weeks caught old "
+          f"{pooled['caught_old']:.2%} new {pooled['caught_new']:.2%}\nsaved {GATE_REPORT.relative_to(ROOT)}")
+    return 0
+
+
+def cmd_second_look() -> int:
+    """Old against new on real weeks already used for 1.0.0's numbers: a second look, not a fresh score."""
+    if not GATE_REPORT.exists():
+        print("run gate-score first")
+        return 1
+    k, th = _shipped_thresholds()
+    w = data.load()
+    stocked = ~np.isnan(w.price)
+    out = {"version": GATE_VERSION, "label": "second look on the same weeks, not a fresh score"}
+    T = w.test_start
+    for name, weeks in (("test_weeks", range(T, T + data.HORIZON)), ("published_52_weeks", range(w.units.shape[1] - 52, w.units.shape[1]))):
+        s = an.score_weeks(w.units, stocked, weeks)[k]
+        old = np.nan_to_num(s, nan=-1) > th
+        gap = an.store_gaps(w.units, w.store, weeks)
+        new = old & ~gap
+        mu = np.stack([an.expected(w.units, t) for t in weeks], axis=1)
+        U, Pr = w.units[:, weeks.start:weeks.stop], w.price[:, weeks.start:weeks.stop]
+        lost = np.nan_to_num(np.maximum(mu - U, 0) * Pr)
+        valid = ~np.isnan(s)
+        removed: dict[tuple[str, str], list] = {}
+        for i, j in zip(*np.where(gap)):
+            key = (str(w.store[i]), str(w.weeks[weeks.start + j]))
+            r = removed.setdefault(key, [0, 0.0])
+            if old[i, j]:
+                r[0] += 1
+                r[1] += float(lost[i, j])
+        gaps = sorted(removed)
+        out[name] = {"weeks": [str(w.weeks[weeks.start]), str(w.weeks[weeks.stop - 1])],
+                     "flag_rate_old": round(float(old[valid].mean()), 5), "flag_rate_new": round(float(new[valid].mean()), 5),
+                     "flagged_old": int(old.sum()), "flagged_new": int(new.sum()),
+                     "lost_old": round(float((lost * old).sum()), 2), "lost_new": round(float((lost * new).sum()), 2),
+                     "gap_store_weeks": [{"store": st, "week": wk, "flags_removed": removed[(st, wk)][0],
+                                          "lost_removed": round(removed[(st, wk)][1], 2)} for st, wk in gaps]}
+        o = out[name]
+        print(f" {name} ({o['weeks'][0]} to {o['weeks'][1]}): flagged {o['flagged_old']:,} -> {o['flagged_new']:,}, "
+              f"lost ${o['lost_old']:,.0f} -> ${o['lost_new']:,.0f}, gap store-weeks {len(gaps)}")
+        for g in o["gap_store_weeks"]:
+            print(f"    {g['store']} week of {g['week']}: {g['flags_removed']} flags, ${g['lost_removed']:,.0f} removed")
+    r = json.loads(GATE_REPORT.read_text())
+    r["removes_a_real_gap"] = len(out["published_52_weeks"]["gap_store_weeks"]) > 0
+    r["ships"] = bool(r["passes_cost_rule"] and r["removes_a_real_gap"])
+    GATE_REPORT.write_text(json.dumps(r, indent=1))
+    SECOND_LOOK.write_text(json.dumps(out, indent=1))
+    print(f"ships: {r['ships']} (cost rule {r['passes_cost_rule']}, removes a real gap {r['removes_a_real_gap']})")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["design", "score", "publish"])
-    return {"design": cmd_design, "score": cmd_score, "publish": cmd_publish}[ap.parse_args().command]()
+    ap.add_argument("command", choices=["design", "score", "publish", "gate-score", "second-look"])
+    return {"design": cmd_design, "score": cmd_score, "publish": cmd_publish, "gate-score": cmd_gate_score,
+            "second-look": cmd_second_look}[ap.parse_args().command]()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,113 @@
+{
+ "version": "anomaly-1.1.0",
+ "detector": "neg_binomial",
+ "threshold": 1.9499410842679723,
+ "gap_share": 0.1,
+ "gap_lookback_weeks": 26,
+ "seeds": [
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "weeks": [
+  "2016-03-28",
+  "2016-05-16"
+ ],
+ "per_seed": {
+  "3": {
+   "planted": 10994,
+   "old_caught": 2822,
+   "new_caught": 2822,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 371406.61624999996,
+   "old_dollars": 189884.96125,
+   "new_dollars": 189884.96125
+  },
+  "4": {
+   "planted": 11377,
+   "old_caught": 3064,
+   "new_caught": 3064,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 397365.55875,
+   "old_dollars": 210608.53625,
+   "new_dollars": 210608.53625
+  },
+  "5": {
+   "planted": 11165,
+   "old_caught": 2835,
+   "new_caught": 2835,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 378496.09291666665,
+   "old_dollars": 192897.59666666668,
+   "new_dollars": 192897.59666666668
+  },
+  "6": {
+   "planted": 11434,
+   "old_caught": 3034,
+   "new_caught": 3034,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 384987.4025,
+   "old_dollars": 198968.32374999998,
+   "new_dollars": 198968.32374999998
+  },
+  "7": {
+   "planted": 11075,
+   "old_caught": 2821,
+   "new_caught": 2821,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 380231.5775,
+   "old_dollars": 197614.94874999998,
+   "new_dollars": 197614.94874999998
+  },
+  "8": {
+   "planted": 10910,
+   "old_caught": 2783,
+   "new_caught": 2783,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 360790.40375000006,
+   "old_dollars": 181937.71,
+   "new_dollars": 181937.71
+  },
+  "9": {
+   "planted": 11146,
+   "old_caught": 2846,
+   "new_caught": 2846,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 389507.6432142857,
+   "old_dollars": 199197.32,
+   "new_dollars": 199197.32
+  },
+  "10": {
+   "planted": 11144,
+   "old_caught": 2947,
+   "new_caught": 2947,
+   "hidden_by_gate": 0,
+   "gap_store_weeks": 0,
+   "stake": 373529.27749999997,
+   "old_dollars": 191046.93,
+   "new_dollars": 191046.93
+  }
+ },
+ "pooled": {
+  "caught_old": 0.259421,
+  "caught_new": 0.259421,
+  "dollars_old": 0.514491,
+  "dollars_new": 0.514491
+ },
+ "dollar_catch_drop": 0.0,
+ "passes_cost_rule": true,
+ "removes_a_real_gap": false,
+ "ships": false
+}

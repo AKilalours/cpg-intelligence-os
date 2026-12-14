@@ -124,3 +124,26 @@ def threshold_for(rate: float, clean_scores: np.ndarray) -> float:
     """The score above which a detector flags `rate` of ordinary weeks."""
     v = clean_scores[~np.isnan(clean_scores)]
     return float(np.quantile(v, 1 - rate)) if len(v) else float("inf")
+
+
+GAP_SHARE = 0.10      # a store-week below 10% of the store's usual total is a gap (docs/decisions.md 140)
+GAP_LOOKBACK = 26     # "usual": the median weekly total over the 26 weeks before, earlier weeks only
+
+
+def store_gaps(units: np.ndarray, store: np.ndarray, weeks: range, share: float = GAP_SHARE,
+               lookback: int = GAP_LOOKBACK) -> np.ndarray:
+    """(series, len(weeks)) bool: True where the series' store sold, in that week, under `share` of its median
+    weekly total over the `lookback` weeks before. A whole store selling almost nothing is a closure or a missing
+    data feed, not hundreds of separate empty shelves (tester report, issue #50)."""
+    out = np.zeros((units.shape[0], len(weeks)), dtype=bool)
+    for s in np.unique(store):
+        rows = store == s
+        totals = np.nansum(units[rows], axis=0)                       # every week, this store, all items
+        for j, t in enumerate(weeks):
+            past = totals[max(0, t - lookback):t]
+            if len(past) == 0:
+                continue
+            usual = float(np.median(past))
+            if usual > 0 and totals[t] < share * usual:
+                out[rows, j] = True
+    return out

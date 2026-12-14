@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -127,6 +127,12 @@ prophet-design: $(PY)  ## Prophet vs LightGBM (132) on a stratified 3,000-series
 
 prophet-score: $(PY)  ## Prophet vs LightGBM (132) scored once on the held-out final 8 weeks (writes reports/)
 	$(PY) scripts/forecast_prophet.py score
+
+lost-gate-score: $(PY)  ## Lost sales 1.1.0 (140): store-wide gap gate, scored once on new planted seeds 3-10
+	$(PY) scripts/anomaly.py gate-score
+
+lost-second-look: $(PY)  ## Lost sales 1.1.0 (140): old vs new on real weeks already used (a second look, not a score)
+	$(PY) scripts/anomaly.py second-look
 
 promo-score: $(PY)  ## Addition 10: can promotion lift be predicted? Scored once on the test weeks' real price cuts
 	$(PY) scripts/promo.py score
