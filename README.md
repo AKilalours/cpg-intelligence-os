@@ -2,9 +2,9 @@
 
 # CPG Intelligence OS
 
-<a href="https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454"><img src="docs/media/walkthrough-preview.gif" width="760" alt="27-second preview of the walkthrough"></a>
+<img src="docs/media/walkthrough-preview.gif" width="760" alt="27-second preview of the walkthrough">
 
-**[Watch the 2-minute walkthrough](https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454)**
+**Watch the 2-minute walkthrough**
 
 https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454
 
