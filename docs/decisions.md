@@ -2343,3 +2343,29 @@ Wording and interaction only. No number and no scored result changes.
 - **Decision buttons looked live in the read-only public copy.** In the public copy only, each decision panel
   (case, cash matching, deadline board) now says the buttons only show what a reviewer would do and that
   nothing is recorded. A running installation shows no such note.
+
+## 138. The first tester's report, part 3: evidence that was missing (issue #50)
+
+Display only. Every figure added below comes from a stored report or an existing API answer, and the
+retriever is unchanged from how it was scored (decisions 123 to 125).
+
+- **Intervals beyond cash application.** The stored reports already held 95% intervals that the pages did not
+  show. The deduction checker (each rate under its figure) and the invoice routing rule (both meters) now show
+  them, from the report itself, never recomputed for display.
+- **Entity matching had no sample sizes, and its product-code row did not sum to 100%.** The row mixed
+  denominators: precision is right ÷ matched automatically; recall and review were ÷ all variants. The table now
+  shows three shares that add up to every variant (right automatically, wrong automatically, sent to a person),
+  then precision with its count. Each heading gives its sample size (288 names, 900 codes), and every figure has
+  its count and interval on hover. For the shipped method on codes: 484 right + 6 wrong + 410 to a person = 900;
+  precision 484/490.
+- **"source: assumption" was unexplained.** Three agreement terms in the simulated ledger are assumed (payment
+  terms 30 days, spoils allowance 1%, promotion allowance share 60%). Two come from published distributor terms
+  (late-shipment fee $250, dispute window 180 days), each with its link. Where an assumed term appears as
+  evidence, the case page now says so, and explains that a brand would replace it with its signed agreement's
+  value and link. The engine reads these terms from `trade_term`, so every verdict that uses one then follows
+  the contract. The tester's point stands: R-0001117's partial dispute rests on an assumed 1% allowance.
+- **Irrelevant records ranked #2 to #5 in evidence search.** On case 903 the second result "matched" on the
+  word "to" alone, and three more shared no words with the claim. The panel now shows only records sharing a
+  meaningful word with the claim (stopwords do not count), shows each one's score, and folds the rest into
+  "N other records searched, no shared words". Retrieval and its scores are unchanged: this is what the page
+  shows, not what the agent uses.
