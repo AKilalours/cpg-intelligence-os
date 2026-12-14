@@ -21,6 +21,13 @@ from pathlib import Path
 from cpgos import config
 
 LEDGER = Path(__file__).resolve().parents[2] / "data" / "processed" / "llm_spend.jsonl"
+# Every function looks LEDGER up when called. It used to be each function's default argument, bound once at
+# import, so tests could not redirect it: one test wrote 220 fake spend rows ($0.70) into the real ledger, which
+# the budget check counts (found 2026-12-13, docs/decisions.md 139).
+
+
+def _ledger(ledger: Path | None) -> Path:
+    return LEDGER if ledger is None else ledger
 PRICES_PER_MTOK = {                     # (input, output) in USD per million tokens
     "claude-sonnet-5-5": (Decimal("2"), Decimal("10")),
     "claude-haiku-5-5": (Decimal("0.10"), Decimal("0.50")),
@@ -48,17 +55,19 @@ def cost(model: str, input_tokens: int, output_tokens: int) -> Decimal:
     return (pin * input_tokens + pout * output_tokens) / Decimal(1_000_000)
 
 
-def cap(ledger: Path = LEDGER) -> Decimal:
+def cap(ledger: Path | None = None) -> Decimal:
     return Decimal(config.get("CPGOS_LLM_BUDGET_USD") or DEFAULT_CAP)
 
 
-def spent(ledger: Path = LEDGER) -> Decimal:
+def spent(ledger: Path | None = None) -> Decimal:
+    ledger = _ledger(ledger)
     if not ledger.is_file():
         return Decimal(0)
     return sum((Decimal(json.loads(line)["usd"]) for line in ledger.read_text().splitlines() if line.strip()), Decimal(0))
 
 
-def check(model: str, est_input_tokens: int, max_output_tokens: int, ledger: Path = LEDGER) -> Decimal:
+def check(model: str, est_input_tokens: int, max_output_tokens: int, ledger: Path | None = None) -> Decimal:
+    ledger = _ledger(ledger)
     """Refuse a call whose worst case would exceed the cap. Returns the worst-case cost."""
     worst = cost(model, est_input_tokens, max_output_tokens)
     left = cap(ledger) - spent(ledger)
@@ -68,7 +77,8 @@ def check(model: str, est_input_tokens: int, max_output_tokens: int, ledger: Pat
     return worst
 
 
-def record(model: str, input_tokens: int, output_tokens: int, note: str = "", ledger: Path = LEDGER) -> Decimal:
+def record(model: str, input_tokens: int, output_tokens: int, note: str = "", ledger: Path | None = None) -> Decimal:
+    ledger = _ledger(ledger)
     usd = cost(model, input_tokens or 0, output_tokens or 0)
     ledger.parent.mkdir(parents=True, exist_ok=True)
     with ledger.open("a") as f:
