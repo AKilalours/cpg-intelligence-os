@@ -2397,3 +2397,62 @@ and the real ledger's size and modification time are unchanged by the run.
 (byte-identical, not committed). Exactly the 220 rows matching that signature were removed, and every other
 line was kept byte for byte (no real row had 1,500 input tokens). 1,531 rows became 1,311, and recorded spend
 is now $5.945140 (`budget.spent()`).
+
+## 140. Lost sales: store-wide zero weeks are not empty shelves (issue #50, part 4): the rule before the score
+
+**The finding (tester, issue #50).** In the week of 2015-06-01, every listed item at WI_2 sold exactly 0, and
+TX_3 spiked the same week. The shipped detector (`anomaly-1.0.0`, negative binomial, decision 117) judges each
+item on its own, so a store closure or a missing data feed reads as hundreds of separate empty shelves, and
+their "lost sales" go into the published $879,258.
+
+**The change, fixed now and not tuned on any result.** `anomaly-1.1.0` is the same detector with the same
+thresholds plus one gate. A **store-week gap** is a store-week whose total units sold (all items) are below
+**10% of that store's median weekly total over the 26 weeks before it** (earlier weeks only, never the week
+itself or later). Item flags inside a gap week are not counted as lost sales. They are reported separately as
+"store-wide gap: closure or data problem". The gate sees exactly the data the detector sees (with planted
+stock-outs in it, when scoring).
+
+**Which kind of score applies, decided before running anything.** The stock-out labels come from simulated
+injections (`anomaly.inject`), and only seeds 1 (design) and 2 (the test) have ever been used. So:
+- **Fresh, scored once, on new seeds.** On the same 8 test weeks (2016-03-28 to 2016-05-16), stock-outs
+  planted with seeds **3 to 10** (never used before), at the same rate and method as decision 116. For each
+  seed, old and new are scored on the identical planted data. Reported per seed and pooled: share of planted
+  weeks caught, and share of planted dollars caught. `make lost-score` refuses to run twice
+  (`reports/anomaly-1.1.0_test.json`).
+- **A second look, not a fresh score.** Anything about the real weeks themselves (the flag rate on real
+  weeks, and the published 52-week lost-dollar estimate) uses real weeks already used for decision 117's
+  numbers. These are reported old against new, side by side, labelled "second look on the same weeks", and
+  never as a new test result.
+
+**What this test can and cannot show, stated before the result.** Injection plants stock-outs one item at a
+time, at most 30% of active items, so a planted week is never a store-wide gap. The fresh score can therefore
+only show what the gate *costs*: planted stock-outs it wrongly hides. It cannot show the gate's benefit. The
+benefit (closure weeks no longer counted as empty shelves) is visible only in the second look on real data.
+
+**Ships if**, on the pooled new seeds, the new version's share of planted dollars caught is no more than
+**1 percentage point** below the old version's (a gate that removes true catches is worse than none). In the
+second look, it must also remove at least one real store-week gap from the published estimate (otherwise it
+does nothing). If either fails, the gate is not shipped, and the result is reported.
+
+**Fresh score, once, on new seeds 3 to 10 (`reports/anomaly-1.1.0_test.json`).** 89,245 planted stock-outs over
+the 8 test weeks. The gate hid **0** of them, and old and new are identical: 25.94% of planted weeks caught and
+51.45% of planted dollars caught (cost-rule drop 0.00 points, which passes). Those figures also replicate decision
+117's single-seed result (25.9% and 50.9%) on eight seeds it never saw.
+
+**Second look on the same weeks, not a fresh score (`reports/anomaly-1.1.0_second_look.json`).** On the real test
+weeks and the published 52 weeks, the gate found **no store-week gap**: flagged item-weeks 14,653 → 14,653,
+estimated lost $879,258 → $879,258. The lowest any store's week fell in those 52 weeks was 69% of its usual total
+(WI_2, week of 2015-12-21, Christmas), nowhere near 10%.
+
+**Verdict, by the rule above: not shipped.** It passes the cost rule but removes no real gap, so it would change
+nothing. `anomaly-1.0.0` stays, and the published estimate is unchanged. The gate function and both commands stay
+in the code with their tests, ready for data that has real closures.
+
+**What the tester saw, explained.** In the week of 2015-06-01, WI_2 sold **more** than usual (32,561 units against
+a 26-week median of 27,496, 118%), and the share of its items selling zero was normal (27%, usual 29%). TX_3 was
+the same (118%, 25% against 27%). WI_2 had 30 flagged items that week against a median of 27, rank 16 of 52.
+The cell leads the dollar grid because the flagged items were fast sellers (FOODS_3_444 usually sells about 180 a
+week), not because the store closed. "Every item I saw sold 0" is a selection effect: the cell lists only
+flagged items, and an item is flagged by selling far below its usual amount. The underlying caution stands and is
+already on the page: some flags will be data problems rather than empty shelves, and only a brand's on-hand
+inventory feed could tell the two apart (decision 117, open).

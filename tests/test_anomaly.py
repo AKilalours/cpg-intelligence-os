@@ -41,3 +41,25 @@ def test_injection_only_touches_stocked_weeks_of_movers():
     assert not planted[:10].any() and not planted[20:30].any() and planted.any()
     assert np.all((U2[planted] == 0) | (U2[planted] == 1))           # zero, or 30% of 5 rounded down
     assert np.array_equal(U2[~planted], U[~planted])
+
+
+def test_a_whole_store_selling_nothing_is_a_gap_not_empty_shelves():
+    """Issue #50: every item at WI_2 sold 0 in one week. One store's week collapses; another store's does not."""
+    rng = np.random.default_rng(3)
+    units = rng.poisson(8, (6, 40)).astype(float)
+    store = np.array(["WI_2"] * 3 + ["TX_1"] * 3)
+    units[:3, 30] = 0.0                          # WI_2: the whole store, one week
+    units[3, 30] = 0.0                           # TX_1: one item only, which is a possible stock-out
+    g = an.store_gaps(units, store, range(28, 34))
+    assert g[:3, 2].all() and not g[3:, 2].any()     # week 30 is column 2 of range(28, 34)
+    assert g.sum() == 3
+
+
+def test_the_gap_uses_earlier_weeks_only():
+    units = np.full((2, 10), 5.0)
+    units[:, 9] = 0.0
+    store = np.array(["CA_1", "CA_1"])
+    g = an.store_gaps(units, store, range(9, 10))
+    assert g.all()
+    # A later collapse must not reach back: week 8 is judged on weeks 0 to 7 only.
+    assert not an.store_gaps(units, store, range(8, 9)).any()

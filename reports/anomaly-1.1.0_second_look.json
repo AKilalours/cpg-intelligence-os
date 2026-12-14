@@ -1,0 +1,30 @@
+{
+ "version": "anomaly-1.1.0",
+ "label": "second look on the same weeks, not a fresh score",
+ "test_weeks": {
+  "weeks": [
+   "2016-03-28",
+   "2016-05-16"
+  ],
+  "flag_rate_old": 0.00696,
+  "flag_rate_new": 0.00696,
+  "flagged_old": 1647,
+  "flagged_new": 1647,
+  "lost_old": 83692.29,
+  "lost_new": 83692.29,
+  "gap_store_weeks": []
+ },
+ "published_52_weeks": {
+  "weeks": [
+   "2015-05-25",
+   "2016-05-16"
+  ],
+  "flag_rate_old": 0.00986,
+  "flag_rate_new": 0.00986,
+  "flagged_old": 14653,
+  "flagged_new": 14653,
+  "lost_old": 879257.77,
+  "lost_new": 879257.77,
+  "gap_store_weeks": []
+ }
+}
