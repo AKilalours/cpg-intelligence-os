@@ -2473,3 +2473,69 @@ log or a file. Tests use a fake key and a recording stand-in for the exporter, s
 need no account. They check: no key means no LangSmith exporter; a key means both destinations, with the key only
 in LangSmith's header; and the key never appears in a span's attributes. Not exercised against the live service
 from here: that needs an account and a key, which only the owner can create.
+
+## 142. A live context layer: what an agent may know about a case, as of a time (rule written 2026-12-14, before any code)
+
+**What it is.** One service, `cpgos/context.py`, assembles what an investigator needs for a case: POS weeks,
+shelf prices, promotions on file, the invoice the claim names (with its receipt and delivery), earlier claims,
+and agreement terms. It does this **as of a timestamp**: nothing dated after that moment is returned. Each
+source reports its row count, its newest usable record and how stale that record is (freshness). The case page
+gets a "Context used" panel showing exactly that.
+
+**When a record becomes known (the availability rule).** The simulated records carry event dates, not arrival
+times, so arrival is a stated rule, not an observation. Each rule errs late (a record is never treated as known
+earlier than it could plausibly have arrived):
+
+| Source | Known from | Why |
+|---|---|---|
+| POS week, shelf price week | week start + 6 days (week closes) + 3 days (feed lag, assumed) | a weekly retailer feed arrives after the week closes |
+| Promotion on file | its start date | no signing date is stored; a deal is on file no later than it starts |
+| Invoice | its invoice date | the brand issues it |
+| Delivery and receipt | the delivered date | the receipt is confirmed on delivery |
+| Earlier claim | its deduction date, strictly before the as-of day | it must have arrived before |
+| Agreement term | no date on file | shown as "no date on file", freshness unknown; never counted as fresh |
+
+The default as-of time for a case is the end of the claim's own deduction date, when the claim arrived.
+
+**Test 1, point-in-time correctness (pass or fail).** 1,000 random (case, as-of) pairs on the full design ledger,
+seed 142; as-of is uniform from 60 days before the claim period starts to 90 days after the claim arrived. Pass
+only if (a) **zero** returned records have an event date after the as-of time, checked by independent SQL on the
+raw date columns, not by the service's own rule; and (b) for POS weeks and earlier claims, the returned count
+equals an independent count of eligible rows (so returning nothing cannot pass). The same test runs in CI on
+the small test ledger.
+
+**Measurement 2, today's agent (reported, not a gate).** The same check applied to what today's fixed agent reads
+for each case at the claim's arrival: how many cases read at least one record that was not yet known. Reported
+as found; the agent is not changed in this PR.
+
+**Measurement 3, latency under concurrency.** The context endpoint behind the local API (one process, one
+database connection per request, as `make up` runs it), 1,000 requests over random cases at 1, 8 and 32
+concurrent clients; p50 and p95 reported. Bar, written now: **p95 at most 300 ms at 8 concurrent clients** on
+this laptop. Measured once after the code is frozen; any later tuning is reported as a second, labelled run.
+This is a laptop number, not a production one.
+
+**Onboarding a new source.** A second remittance layout (a fixed-width remittance advice: header, detail and
+trailer records) gets a contract, a parser, validation with quarantine, and a load into `payment` and
+`remittance_line`, then the cash-application engine runs on it unchanged. Pass: a file written from simulated
+payments in that layout loads back to the same lines, a broken line is quarantined, and a file whose trailer
+total disagrees is rejected whole. The elapsed time from first sketch to loaded-and-matched is recorded in
+`docs/onboarding_walkthrough.md`, as measured, not estimated.
+
+**Result (scored once, 2026-12-14, eval report 55, context-1.0.0).** The first run crashed before producing any
+number, on two bugs: the API's dict-row connection unpacked a row's keys instead of its values, and the agent
+role leaked out of the service into the checker's next query. Both are fixed, with a regression test that fails on the old
+code. Then, once:
+
+| | Result | Bar |
+|---|---|---|
+| Point-in-time, 1,000 random (case, as-of) pairs over 936 cases | **0** leaks, **0** missing counts, 21,928 records returned | 0 and 0: **passed** |
+| Today's agent at each claim's arrival | **2 of 312 claims** (6 of 936 cases, one per agent version) read an earlier-numbered claim on the same promotion that arrived **the same day**; none read a record from a later day | reported, not a gate |
+| Latency, 1 concurrent client | p50 20 ms, p95 31 ms | |
+| Latency, 8 concurrent clients | p50 34 ms, **p95 53 ms**, 224 requests/s | p95 at most 300 ms: **passed** |
+| Latency, 32 concurrent clients | p50 151 ms, p95 235 ms, 208 requests/s | |
+
+At 32 clients throughput stops rising (208 vs 224 requests per second): one API process opening a database
+connection per request is the limit, so a pool or more workers would be the next step, not faster queries.
+The same-day finding is about ordering, not leakage: two claims on one remittance arrive together, and claim
+number order is not proof one was known first. Onboarding the fixed-width remittance layout passed its three
+checks and took 2 minutes 39 seconds of elapsed time with a coding assistant (`docs/onboarding_walkthrough.md`).

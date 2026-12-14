@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from datetime import date
 
 import psycopg
 import yaml
@@ -879,6 +880,19 @@ def case_evidence(case_id: int, conn: psycopg.Connection = Depends(get_conn)):
     """Evidence retrieval (docs/decisions.md 123): a ranked search over the case's claim, with why each
     record matched."""
     d = _evidence_panel(conn, case_id)
+    if d is None:
+        raise HTTPException(404, f"no case {case_id}")
+    return d
+
+
+from cpgos import context as _context  # noqa: E402
+
+
+@app.get("/api/cases/{case_id}/context")
+def case_context(case_id: int, as_of: date | None = Query(None, description="YYYY-MM-DD; default: the day the claim arrived"),
+                 conn: psycopg.Connection = Depends(get_conn)):
+    """What the agent may know about this case as of a day, with freshness per source (docs/decisions.md 142)."""
+    d = _context.assemble(conn, case_id, as_of)
     if d is None:
         raise HTTPException(404, f"no case {case_id}")
     return d

@@ -356,3 +356,12 @@ export interface LostSummary {
 }
 export interface LostRow { item: string; sold: number; expected: number; price: number; lost: number; surprise: number }
 export interface LostWeek { week: string; sold: number; expected: number; lost: number }
+
+export interface ContextSource {
+  key: string; label: string; rule: string; count: number; newest: string | null; freshness_days: number | null;
+  rows: Record<string, unknown>[]; note?: string;
+}
+export interface CaseContext {
+  case_id: number; claim_number: string; version: string; as_of: string; claim_arrived: string;
+  claim_received: boolean; sources: ContextSource[];
+}
