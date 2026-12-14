@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { getRecent, getRole, ROLES, setRole, type Role, type RoleId, type Visit } from "@/lib/journey";
+import { autoOpenPicker, getRecent, getRole, ROLES, setRole, type Role, type RoleId, type Visit } from "@/lib/journey";
 
 function useJourney() {
   const [role, setR] = useState<Role | null>(null);
@@ -55,7 +55,10 @@ function Picker({ onClose, current }: { onClose: () => void; current: Role | nul
 export function WorkspaceChip() {
   const { role, ready } = useJourney();
   const [open, setOpen] = useState(false);
-  useEffect(() => { if (ready && !role) setOpen(true); }, [ready, role]);
+  const path = usePathname();         // without the public copy's base path
+  useEffect(() => {
+    if (ready && autoOpenPicker(path, window.location.search, !!role)) setOpen(true);
+  }, [ready, role, path]);
   return (
     <>
       <button onClick={() => setOpen(true)} className="ml-auto shrink-0 rounded-lg border border-rule px-3 py-1.5 text-sm hover:bg-paper" aria-haspopup="dialog">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadOnlyNote } from "@/components/ReadOnlyNote";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { align } from "@/lib/align";
 import { fromCents, money, toCents } from "@/lib/format";
@@ -200,6 +201,7 @@ export function MatchDeck({ items, total }: { items: CashAppItem[]; total: numbe
             Wrong invoice <kbd className="ml-1 rounded border border-current px-1.5 text-xs">R</kbd>
           </button>
           <button onClick={() => setI((x) => x + 1)} className="px-3 py-2.5 text-muted hover:text-ink">Skip →</button>
+          <ReadOnlyNote />
           {err ? <span role="alert" className="text-sm font-semibold text-debit">{err}</span> : null}
           {done.length ? <span className="ml-auto text-sm text-muted">{approved} approved · {done.length - approved} rejected</span> : null}
         </div>

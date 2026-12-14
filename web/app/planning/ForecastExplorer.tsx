@@ -13,6 +13,8 @@ const METHOD: Record<string, { label: string; color: string; dash?: string }> = 
   naive: { label: "Last week", color: "#9A9A9A", dash: "2 4" },
   ma13: { label: "13-week average", color: "#B08A3E" }, croston: { label: "Croston", color: "#7B6FAF" },
   sba: { label: "SBA", color: "#AF6F9B" }, ma4: { label: "4-week average", color: "#C9A66B" },
+  // Never named before (tester report, issue #50): a plain average of three different kinds of method.
+  combo: { label: "Average of smoothing, TSB and LightGBM", color: "#7A8F8A" },
   // Aggregate-only baselines (docs/decisions.md 128): scored on the test weeks alongside everything
   // else, not wired into this page's per-series chart, so they never appear in METHOD-colored lines.
   auto_arima: { label: "AutoARIMA", color: "#4A6FA5" }, ets: { label: "AutoETS", color: "#A5664A" },
@@ -123,7 +125,12 @@ export function ForecastExplorer({ summary, initialList, initial }: { summary: F
 
       {summary.test ? (
         <div className="rounded-2xl border border-rule bg-sheet p-5">
-          <div className="mb-2 text-sm font-bold">Every method, weighted error on the test weeks (lower is better)</div>
+          <div className="text-sm font-bold">Every method, weighted error on the test weeks (lower is better)</div>
+          <p className="mb-2 text-xs text-muted">
+            Weighted error (WRMSSE, the M5 competition&apos;s measure): each item&apos;s typical miss, divided by how much its
+            own sales move week to week, then averaged with each item weighted by its dollar sales over the last year.
+            1.0 means a miss as large as repeating last week&apos;s sales was in the earlier weeks; lower is better.
+          </p>
           <div className="grid gap-2">
             {Object.entries(summary.test.scores).sort((a, b) => a[1].wrmsse - b[1].wrmsse).map(([k, v]) => {
               const worst = Math.max(...Object.values(summary.test!.scores).map((x) => x.wrmsse));

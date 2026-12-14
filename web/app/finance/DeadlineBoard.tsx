@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { ReadOnlyNote } from "@/components/ReadOnlyNote";
 import { DUE_SOON_DAYS } from "@/lib/deadlines";
 import { count, fromCents, money, toCents } from "@/lib/format";
 import type { Deduction, DeductionDetail } from "@/lib/types";
@@ -258,6 +259,7 @@ function Drawer({ id, row, status, position, onClose, onDecided }: {
                 Accept as valid <kbd className="ml-1 text-xs opacity-70">V</kbd>
               </button>
             </div>
+            <div className="mt-2"><ReadOnlyNote /></div>
           </>
         ) : <p className="rounded-full bg-paper px-4 py-2 text-center font-semibold">Decided: {status.replace("_", " ")}</p>}
         {msg ? <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-credit" : "font-semibold text-debit"}`}>{msg.text}</p> : null}

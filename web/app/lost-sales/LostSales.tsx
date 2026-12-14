@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { dollars, worstCell } from "@/lib/grid";
 import { focusFrom, focusQuery, track } from "@/lib/journey";
 import type { ForecastSeries, LostRow, LostSummary, LostWeek } from "@/lib/types";
 import { loadCell, loadItem } from "./actions";
@@ -17,8 +18,14 @@ function Grid({ s, pick, onPick }: { s: LostSummary; pick: [number, number] | nu
   const shade = (v: number) => { if (v <= 0) return RULE; const r = sorted.findIndex((x) => x >= v) / Math.max(1, sorted.length - 1);
     return `rgba(179,64,47,${0.15 + 0.85 * r})`; };
   const hv = hover ?? pick;
+  const worst = useMemo(() => worstCell(s.grid), [s]);
   return (
     <div>
+      {worst ? (
+        <button onClick={() => onPick(worst[0], worst[1])} className="mb-2 rounded-full bg-debit/10 px-3 py-1 text-sm hover:bg-debit/20">
+          Worst week: <b>{s.stores[worst[0]]}</b>, week of {s.weeks[worst[1]]}, <b>{dollars(s.grid[worst[0]][worst[1]])}</b>
+        </button>
+      ) : null}
       <div className="overflow-x-auto">
         <div className="inline-grid min-w-full gap-[2px]" style={{ gridTemplateColumns: `3.5rem repeat(${s.weeks.length}, minmax(9px, 1fr))` }}>
           {s.stores.map((st, r) => (
@@ -27,7 +34,7 @@ function Grid({ s, pick, onPick }: { s: LostSummary; pick: [number, number] | nu
               {s.weeks.map((wk, c) => {
                 const on = pick && pick[0] === r && pick[1] === c;
                 return <button key={wk} onClick={() => onPick(r, c)} onMouseEnter={() => setHover([r, c])} onMouseLeave={() => setHover(null)}
-                               aria-label={`${st}, week of ${wk}: ${money(s.grid[r][c])} estimated lost`}
+                               aria-label={`${st}, week of ${wk}: ${dollars(s.grid[r][c])} estimated lost`}
                                className={`h-[18px] rounded-[3px] ${on ? "ring-2 ring-ink" : ""}`} style={{ background: shade(s.grid[r][c]) }} />;
               })}
             </div>
@@ -35,7 +42,7 @@ function Grid({ s, pick, onPick }: { s: LostSummary; pick: [number, number] | nu
         </div>
       </div>
       <div className="mt-2 flex justify-between text-xs text-muted"><span>{s.weeks[0]}</span>
-        <span className="font-bold text-ink">{hv ? `${s.stores[hv[0]]}, week of ${s.weeks[hv[1]]}: ${money(s.grid[hv[0]][hv[1]])}` : "tap a week"}</span>
+        <span className="font-bold text-ink">{hv ? `${s.stores[hv[0]]}, week of ${s.weeks[hv[1]]}: ${dollars(s.grid[hv[0]][hv[1]])}` : "tap a week"}</span>
         <span>{s.weeks[s.weeks.length - 1]}</span></div>
     </div>
   );

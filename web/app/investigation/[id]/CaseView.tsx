@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadOnlyNote } from "@/components/ReadOnlyNote";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { money } from "@/lib/format";
 import type { CaseDetail, ToolCall } from "@/lib/types";
@@ -211,6 +212,7 @@ function Decision({ c }: { c: CaseDetail }) {
         <button disabled={pending} onClick={() => go(primary[0])} className="rounded-full bg-forest px-5 py-2.5 font-semibold text-white hover:bg-ink disabled:opacity-50">{primary[1]}</button>
         <button disabled={pending} onClick={() => go(other[0])} className="rounded-full border border-forest px-5 py-2.5 font-semibold text-forest hover:bg-paper disabled:opacity-50">{other[1]}</button>
         {c.agent_action === "request" ? <button disabled={pending} onClick={() => go("accept")} className="rounded-full border border-forest px-5 py-2.5 font-semibold text-forest hover:bg-paper disabled:opacity-50">Accept instead</button> : null}
+        <ReadOnlyNote />
       </div>
       {msg ? <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-credit" : "font-semibold text-debit"}`}>{msg.text}</p> : null}
       <p className="mt-2 text-xs text-muted">Your decision is recorded on the case, with whether you followed the agent.</p>
