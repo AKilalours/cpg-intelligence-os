@@ -2580,3 +2580,37 @@ design cases, 0 with a missing field: 1,957 agent reads and 226 calculations tra
 None of the 936 has a run record (all were made before this change, and each export says so) and none has a person's
 decision yet. The case page's context panel now says "agreement terms carry no date on file" instead of the awkward
 "known from no date on file" (decision 142's wording fix).
+
+## 144. A promotion recommender: which planned price cuts are likely to pay back (rule written 2026-12-14, before any code)
+
+**The question.** A brand plans several price cuts. Which are most likely to pay back? A cut of depth d at gross
+margin m pays back when its sales lift reaches the break-even lift d / (m - d) (decision 108); at or beyond the
+margin it never can. Example at a 30% margin: a 10% cut needs +50% sales, a 20% cut needs +200%, a 30% cut can
+never pay back.
+
+**The recommender (promo-rec-1.0.0, fixed now, nothing tuned).** For a planned cut of item i at depth d:
+1. break-even arithmetic: if d >= m the chance is 0, with no range;
+2. similar earlier real cuts: every cut in the same department within 2.5 points of d, and every earlier cut of the
+   same item (any store) within 5 points of d, counted three times; a similar cut "would have paid back" when its
+   own controlled lift (decision 107) reached **this** cut's break-even lift;
+3. chance = mean of Beta(1 + paid back, 1 + not), with an 80% range from the same Beta's 10th and 90th
+   percentiles. Only cuts dated before the planned cut's window are used.
+Ranked by chance, highest first; ties go to the shallower cut.
+
+**Held-out score, once.** The 167 real cuts in the final 8 weeks (the test weeks every forecast decision uses),
+margin 30%, only the 22,913 earlier cuts as history. A held-out cut paid back when its controlled lift reached its
+break-even lift. Each policy picks its **top 20% (34 cuts)**; the measure is the share of those that paid back.
+- random choice: the share across all 167 (its exact expectation);
+- always the deepest discount: deepest first, ties by series id.
+**Ships only if it beats both**: the recommender's share minus each baseline's, from 4,000 paired bootstrap
+resamples of the 167 cuts (seed 144, each policy re-ranked on each resample), has a 95% interval above zero for
+both. Otherwise the Promotions page keeps showing evidence and arithmetic only, and this is recorded as a loss.
+
+**Reported, not gates.** "Always the shallowest discount" (arithmetic alone, no history), because it shows whether
+the history adds anything beyond depth; the area under the ROC curve; the Brier score against always predicting
+the base rate; and mean predicted chance against the observed share.
+
+**What is already known about these weeks.** Decision 108 scored lift (not payback) on the same 167 cuts: median
+lift -19.7%, 42% lifted sales. Their payback has never been computed or shown. The deepest-discount baseline is
+easy by arithmetic (most cuts of 25% or more cannot pay back at a 30% margin), so the random baseline is the real
+bar, and the shallowest-first comparison is the honest test of the history.
