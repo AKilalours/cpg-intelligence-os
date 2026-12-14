@@ -1,7 +1,8 @@
 """OpenTelemetry tracing around every model call (docs/decisions.md 135).
 
-Off unless CPGOS_TRACING=phoenix. Then spans go over OTLP/HTTP to a self-hosted Arize Phoenix
-(`make phoenix`, http://127.0.0.1:6006), never to an outside service. Attribute names follow OpenInference,
+Off unless enabled. CPGOS_TRACING=phoenix sends spans over OTLP/HTTP to a self-hosted Arize Phoenix
+(`make phoenix`, http://127.0.0.1:6006). Only if LANGSMITH_API_KEY is set do the same spans also go to LangSmith
+(decision 141); without it nothing leaves the machine. Attribute names follow OpenInference,
 the convention Phoenix reads, so latency, tokens and model show up in its views; project-specific facts
 (model build, replayed, verification) are under "cpgos.".
 
@@ -21,6 +22,9 @@ from cpgos import config
 
 PROJECT = "cpgos"
 DEFAULT_ENDPOINT = "http://127.0.0.1:6006/v1/traces"
+# Optional second destination (docs/decisions.md 141): only when LANGSMITH_API_KEY is set. The key is passed to
+# the exporter's header and nowhere else: never logged, printed, stored in a span or written to disk.
+LANGSMITH_ENDPOINT = "https://api.smith.langchain.com/otel/v1/traces"
 MAX_TEXT = 20_000          # prompt and output are kept, but never unbounded
 
 _provider: trace.TracerProvider | None = None
@@ -38,15 +42,26 @@ def _configure() -> None:
     if _configured:
         return
     _configured = True
-    if (config.get("CPGOS_TRACING") or "").lower() != "phoenix":
-        return                                   # off: the API's own no-op tracer, nothing is sent
+    _provider = build_provider(phoenix=(config.get("CPGOS_TRACING") or "").lower() == "phoenix",
+                               langsmith_key=config.get("LANGSMITH_API_KEY") or None)
+
+
+def build_provider(phoenix: bool, langsmith_key: str | None):
+    """A provider exporting to Phoenix (local), LangSmith (only with a key), both, or None when neither is on:
+    then the API's own no-op tracer is used and nothing is sent anywhere."""
+    if not phoenix and not langsmith_key:
+        return None
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
     p = TracerProvider(resource=Resource.create({"service.name": PROJECT, "openinference.project.name": PROJECT}))
-    p.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=config.get("CPGOS_OTLP_ENDPOINT") or DEFAULT_ENDPOINT)))
-    _provider = p
+    if phoenix:
+        p.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=config.get("CPGOS_OTLP_ENDPOINT") or DEFAULT_ENDPOINT)))
+    if langsmith_key:
+        p.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(
+            endpoint=LANGSMITH_ENDPOINT, headers={"x-api-key": langsmith_key, "Langsmith-Project": PROJECT})))
+    return p
 
 
 def tracer() -> trace.Tracer:
