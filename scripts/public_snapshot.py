@@ -183,6 +183,7 @@ def main() -> int:
         g(f"/api/cases/{c['case_id']}/picture", required=False)
         g(f"/api/cases/{c['case_id']}/evidence", required=False)
         g(f"/api/cases/{c['case_id']}/context", required=False)
+        g(f"/api/cases/{c['case_id']}/audit", required=False)
 
     # Planning
     keys = g("/api/sales/series-keys?limit=25")

@@ -153,8 +153,9 @@ def cmd_agent_score(conn) -> int:
         print(f"{inv.AGENT_VERSION} was already scored (report {done[0]}). A playbook change needs a new version;"
               " scoring the same version twice would let it be tuned on the scoring region.")
         return 1
-    findings = inv.investigate(conn)
-    inv.save(conn, findings)
+    # A durable run (decision 143): killed part way, the same command resumes it without repeating a claim.
+    from cpgos.agent import durable
+    findings = durable.run(conn, f"agent-score:{inv.AGENT_VERSION}")["findings"]
     s = score(conn, findings)
     rid = conn.execute("INSERT INTO eval.report (kind, code_version, body) VALUES ('agent', %s, %s) RETURNING report_id",
                        (code_version(), Jsonb(json.loads(json.dumps(s, default=str))))).fetchone()[0]
