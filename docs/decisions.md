@@ -2797,3 +2797,38 @@ from 105 remembered answers. With 5% of people's answers wrong: **92** to people
 one-confirmation variant, not shipped, accepted **12** wrong. Seen phrasings after learning: 400 of 400 right, none
 sent to people. What people taught on the first unseen set, applied to the second: no change (62.5% to people), so
 the memory learns wordings, not meaning, as expected.
+
+## 149. Cash from the bank, remittance from email (2026-12-16)
+
+**The gap today.** Payments enter only as remittance files that already pair the money with its lines. Real cash
+does not arrive that way: the bank reports the money (a BAI2 file of the day's credits) and the customer emails
+what it was for, often days apart, sometimes from a look-alike address asking us to change bank details.
+
+**What changes.** `cpgos/ingest/bai2.py` reads BAI2 and checks every control total and record count, at account,
+group and file level, 88 continuation lines included; any disagreement rejects the whole file. `cpgos/ingest/
+email_advice.py` reads an emailed advice: sender, a "Payment reference" and "Total" in the body, one CSV
+attachment (invoice, reason_code, gross, deduction, net). `cpgos/ingest/cash_intake.py` keeps bank credits and
+advices in their own tables (migration `bank_email_intake`) and pairs them on payer, reference and amount to the
+cent, in either arrival order. Only a matched pair becomes a `payment` with `remittance_line` rows, the same tables
+the other layouts fill, so cash application does not change.
+
+**What holds an item for a person.** An advice whose sender domain was not recorded by a person on our side; no
+DMARC pass from the receiving server; words asking to change bank or payment details; a missing reference or
+total; not exactly one CSV, or the wrong columns; a line whose net is not gross minus deduction; lines that do not
+add up to the stated total. A credit from a payer not on file. A pair whose amounts differ (both sides held, with
+both amounts). A file or email already loaded is not loaded twice.
+
+**The bar** (`tests/test_cash_intake.py`). Every payment in the test world, written as one bank file plus one email
+each and loaded with half the emails before the file and half after, must give cash application the same lines
+and the same matches it gave before, with nothing left waiting; loading either again changes nothing. Every planted
+fault must be held or rejected, and none may become a payment.
+
+**Result.** 32 of 32 payments rebuilt: 113 of 113 remittance lines and 69 of 69 cash-application matches identical.
+10 kinds of planted fault (look-alike domain, no DMARC pass, a bank-change request, wrong line arithmetic, a total
+off by one cent, an unknown payer, a file control total off by one cent, a wrong record count, a repeated file, a
+repeated email): **0** became payments, each held or rejected with its reason.
+
+**Limits.** Tested on files this code writes plus hand-edited faults, not a real bank's file; a bank's own BAI2
+quirks (other funds types, debit detail, multi-currency groups) are refused rather than read. DMARC is taken from
+the receiving server's Authentication-Results header, so it is only as good as that server. The sender domain list
+is entered by a person; nothing here reads email from a live mailbox. The payments are simulated.

@@ -42,6 +42,7 @@ https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454
 | Error budget | **30** incorrect postings under a silent fault | no gate: **126** |
 | ERP write-back | **0** duplicate or missing postings: 76 instructions, 19 lost answers, senders killed mid-call | a sender that just retries: **22** duplicates under the same faults (stand-in ERP, decision 147) |
 | Learning from reviewer corrections | lines sent to people **62% → 8.5%**, **0** wrong answers accepted; with 5% of people's answers wrong, **0** | one confirmation instead of two: **12** wrong accepted; generated reason text (decision 148) |
+| Bank file and email remittance | **32 of 32** payments rebuilt from a BAI2 bank file and emailed advice, in either order, same lines and matches; **10** planted faults, **0** became payments | files this code wrote plus hand-edited faults, no real bank file (decision 149) |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
