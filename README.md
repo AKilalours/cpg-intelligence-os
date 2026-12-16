@@ -144,6 +144,12 @@ https://github.com/user-attachments/assets/f604140a-4798-4e19-b2ac-9f0eed854aca
 make setup && make db && make up     # then open http://127.0.0.1:3100
 ```
 
+### Try it live
+
+[Upload & match](https://akilalours.github.io/cpg-intelligence-os/try/): drop an invoice image and a running API
+reads it, matches it to a payment and saves the result. Free hosting sleeps when idle, so the first request can
+take about a minute. How it is built and guarded: [decision 145](docs/decisions.md).
+
 Independent portfolio project by Akila Lourdes Miriyala Francis. Public data only: Walmart M5 sales, FATURA and
 CORD documents (CC BY 4.0); finance records are simulated on those sales. Not affiliated with any company.
 

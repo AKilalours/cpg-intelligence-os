@@ -2639,3 +2639,62 @@ by these 167 cuts, and the design window disagreed with the test window on the s
 says so beside the ranking. Shipped: "Planned cuts, ranked" on the Promotions page, computed in the browser by the
 same rule over the 23,080 real cuts (`web/lib/recommend.ts`, tested against the Python rule and SciPy's Beta
 quantiles), each cut with its break-even, its chance, an 80% range and how many similar cuts it rests on.
+
+## 145. A live upload-to-match flow on a free server (written 2026-12-15, with the code)
+
+**What it adds.** Until now the public app was a recorded snapshot: every page read answers the API gave once, and
+nothing could be written. One page, **Upload & match** (`/try`), now calls a running API: upload an invoice image
+(or pick one of six samples), tier 1 reads it (OCR, layout router, learned rules), the cash-application engine
+(`cashapp-1.1.0`) looks for the payment that pays it, and the result is saved and shown again by id.
+A person can type a value the read missed and add a payment they expect; each change is a new matching run, and
+earlier runs are kept.
+
+**Same code as the measured results, free path only.** `cpgos/live.py` calls the same `rules.extract`,
+`layout.Router` and `cashapp.match_lines` the scored results come from; nothing is a simpler copy. Only tier 1
+runs, because the model tiers cost money per page. So the numbers that describe this page are tier 1's: 99.2%
+precision at 99.1% coverage on known layouts and 98.1% at 84.0% on new ones (README, Phase 2b), not the full
+cascade's 99.89%. The page shows each read's time, the extractor version and whether the layout was seen before.
+
+**Its own app, schema and role.** `cpgos/api/live.py` is a separate FastAPI app, so the main API stays read-only in
+public (tests/test_read_only.py is unchanged). Migration 0027 adds schema `live` and role `cpgos_live`; every
+statement runs as that role, which can write `live.*` and read only the two tier-1 models. A test checks it cannot
+read invoices or remittance lines or write anything else. The hosted database gets no ledger, no answer key and
+no image: `scripts/live.py seed` copies the newest rules model and layout router from the local database and loads
+the sample payments. No uploaded image is stored, only its hash, size and what was read; results expire after 7
+days and at most the newest 500 are kept. A result opens only with the key returned at upload (stored hashed,
+compared in constant time), sent in a header so it never lands in access logs.
+
+**Guards on a public write endpoint.** Body cap (3 MB image; 413 before reading when Content-Length says so, and a
+capped read when it does not); type decided by the file's bytes, not its name; pixel count checked from the header
+before decoding (a 10000 x 10000 PNG is a few hundred KB but 100 MB in memory); rate limits per client address and
+for the whole server (6 uploads per 10 minutes per address); one page read at a time with a 90 second limit;
+CORS open only to the Pages site and localhost; generic error messages. Limits are kept in memory, which is the whole
+picture on a one-instance free server; a restart forgets them, which only errs toward letting a visitor in.
+
+**Samples.** Six snapshot invoices (`cpgos/live_samples.json`, built by `make live-samples`) where tier 1 read the
+invoice number, date and total the same as the accepted value, and where OCR of the published, recompressed image
+still shows the number and total (invoice 9648 was dropped for that reason: OCR does not find its number in the
+published copy). Each has one simulated payment showing one branch of the engine: exact reference and amount (auto,
+0.99), a one-character typo (auto, 0.95), no reference but a unique amount (review, 0.85), a deduction explained
+on the line (auto, 0.98), a short payment with no explanation (review, 0.80), and no payment at all. Tests pin those
+six outcomes for reads that equal the accepted values. What the live page shows is whatever the live read produces.
+
+**Host, checked 2026-12-15.** Requirement: free, no card. Hugging Face Docker Spaces now need a paid plan on new
+Spaces (decision 120; the HF forum thread on Docker Spaces marked as paid, July 2026). Render's free web service
+runs a Docker image with no credit card required (render.com/hosting/docker); it sleeps after 15 idle minutes and
+wakes on the next request in about a minute (render.com/docs/free). Render's free Postgres expires after 30 days
+(same page), so the database is a free Neon Postgres: no credit card required, scales to zero when idle, data kept
+(neon.com free plan FAQ). Koyeb, Fly.io, Cloud Run and the large clouds ask for a card. The health check the host
+polls (`/live/health`) does not touch the database, so it never keeps Neon awake.
+
+**A bug found on the way, and its test.** Hosted Postgres gives the owner CREATEROLE, not superuser. Since Postgres
+16 the creator of a role is a member with ADMIN but without SET, so `SET ROLE cpgos_live` failed there, and the
+obvious guard (`pg_has_role(..., 'MEMBER')`) is already true for the creator and would have skipped the grant. The
+migration checks the SET right itself and grants it. `tests/test_live.py` reproduces the failure as a CREATEROLE
+owner and then shows the migration's block fixing it; all 27 migrations were also applied as such an owner on a
+fresh Postgres 16 server, then seeded twice (the second run changes nothing).
+
+**Known limits.** The free instance has a fraction of one CPU; six snapshot pages took 0.36 to 0.59 CPU seconds
+of Tesseract each on the build machine, so expect several seconds per read there (the page shows the real time). The server's Tesseract
+version (Debian's) can differ from a Mac's, and the version is recorded on every read. Client addresses come from
+the last X-Forwarded-For entry (`CPGOS_LIVE_PROXY_HOPS`, default 1).

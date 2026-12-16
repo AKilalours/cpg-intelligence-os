@@ -81,7 +81,9 @@ def _parse_tsv(tsv: str, width: int, height: int) -> list[Word]:
     return words
 
 
-def run_tesseract(img: Image.Image) -> list[Word]:
+def run_tesseract(img: Image.Image, timeout: float | None = None) -> list[Word]:
+    """OCR one page. timeout (seconds) stops a run that takes too long; the live endpoint uses it so one
+    hard page cannot hold the server's only worker. Raises subprocess.TimeoutExpired."""
     exe = shutil.which("tesseract")
     if exe is None:
         tesseract_version()                      # raises with install instructions
@@ -92,7 +94,8 @@ def run_tesseract(img: Image.Image) -> list[Word]:
         p = Path(d) / "page.png"
         big.save(p)
         env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
-        out = subprocess.run([exe, str(p), "stdout", "--psm", str(PSM), "tsv"], capture_output=True, text=True, env=env)
+        out = subprocess.run([exe, str(p), "stdout", "--psm", str(PSM), "tsv"], capture_output=True, text=True, env=env,
+                             timeout=timeout)
     if out.returncode != 0:
         raise RuntimeError(f"tesseract failed: {out.stderr[:300]}")
     return _parse_tsv(out.stdout, big.width, big.height)

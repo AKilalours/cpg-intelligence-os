@@ -1,0 +1,18 @@
+# The live upload-to-match API (docs/decisions.md 145) for a free Render web service.
+# Only what the flow needs: Python, Tesseract, and the packages in deploy/live/requirements.lock.
+# The database is separate (a free Neon Postgres); its URL comes from the CPGOS_DATABASE_URL secret at run time,
+# never from this file or the repository.
+
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY deploy/live/requirements.lock ./requirements.lock
+RUN pip install --no-cache-dir --no-deps -r requirements.lock
+COPY cpgos ./cpgos
+RUN useradd --create-home --uid 10001 live
+USER live
+ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_THREAD_LIMIT=1
+EXPOSE 8200
+# One worker: the free instance has a fraction of one CPU, and the API reads one page at a time anyway.
+CMD ["sh", "-c", "exec uvicorn cpgos.api.live:app --host 0.0.0.0 --port ${PORT:-8200} --workers 1 --limit-concurrency 32 --timeout-keep-alive 5 --no-server-header"]

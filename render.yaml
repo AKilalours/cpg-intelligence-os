@@ -1,0 +1,22 @@
+# Render Blueprint for the live API (docs/decisions.md 145); Render reads it from the repository root.
+# Free plan: no card needed. The service sleeps after 15 idle minutes and wakes on the next request (about a
+# minute). CPGOS_DATABASE_URL is asked for when you create the service from this file (sync: false), so the
+# database password is never in the repository.
+services:
+  - type: web
+    name: cpgos-live
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/live/Dockerfile
+    dockerContext: .
+    healthCheckPath: /live/health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - cpgos/**
+        - deploy/live/**
+    envVars:
+      - key: CPGOS_DATABASE_URL
+        sync: false
+      - key: CPGOS_LIVE_ORIGINS
+        value: https://akilalours.github.io
