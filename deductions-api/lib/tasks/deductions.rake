@@ -50,6 +50,7 @@ namespace :snowflake do
 
   desc "Ask every report of both warehouses and fail unless the answers are identical"
   task parity: :environment do
+    $stdout.sync = true
     Deductions::LocalLoad.run
     local = DeductionReport.new(Warehouse::Local.new)
     snowflake = DeductionReport.new(Warehouse::Snowflake.new(reader_config.call))
@@ -63,12 +64,14 @@ namespace :snowflake do
       checks["repeat_offenders min_claims=#{min}"] = ->(report) { report.repeat_offenders(min_claims: min, limit: 100) }
     end
 
-    failed = plain_errors.call do
-      checks.reject do |name, ask|
-        same = ask.call(local) == ask.call(snowflake)
-        puts "#{same ? 'same' : 'DIFFERENT'}  #{name}"
-        same
-      end
+    # Every check runs even when one fails, so a single run lists every problem.
+    failed = checks.reject do |name, ask|
+      same = ask.call(local) == ask.call(snowflake)
+      puts "#{same ? 'same' : 'DIFFERENT'}  #{name}"
+      same
+    rescue SnowflakeSqlApi::Error, Warehouse::Error => error
+      puts "ERROR  #{name}: #{error.message.squish}"
+      false
     end
     abort "Snowflake and local disagree on: #{failed.keys.join(', ')}" if failed.any?
     puts "All #{checks.size} answers identical in Snowflake and local"

@@ -4,6 +4,10 @@
 # between SQLite and Snowflake (date arithmetic and date-to-text), so the same report runs on
 # both and test/services/deduction_report_test.rb pins the answers.
 #
+# Output names never repeat a table column (amount_total_cents, not amount_cents): Snowflake reads
+# a repeated name in ORDER BY or HAVING as the output, so SUM(amount_cents) there would become a
+# sum of a sum and fail. test/sql_names_test.rb holds every query to that.
+#
 # No caller text ever reaches the SQL: grouping columns come from a fixed list, and numbers are
 # parsed to Integer before they are written into a query.
 class DeductionReport
@@ -41,7 +45,7 @@ class DeductionReport
   def meta
     row = one(<<~SQL)
       SELECT COUNT(*) AS claims,
-             SUM(amount_cents) AS amount_cents,
+             SUM(amount_cents) AS amount_total_cents,
              #{@dialect.date_text('MIN(deduction_date)')} AS first_claim,
              #{@dialect.date_text('MAX(deduction_date)')} AS last_claim,
              (SELECT #{@dialect.date_text('MAX(as_of_date)')} FROM world_clock) AS as_of
@@ -51,7 +55,7 @@ class DeductionReport
       source: @warehouse.name,
       as_of: row["as_of"],
       claims: int(row["claims"]),
-      amount: money(row["amount_cents"]),
+      amount: money(row["amount_total_cents"]),
       claims_from: row["first_claim"],
       claims_to: row["last_claim"],
       data: "Deduction claims generated on real Walmart (M5) store sales with KeHE's published deduction codes"
@@ -61,8 +65,8 @@ class DeductionReport
   def summary
     totals = one(<<~SQL)
       SELECT COUNT(*) AS claims,
-             SUM(amount_cents) AS amount_cents,
-             SUM(recoverable_cents) AS recoverable_cents,
+             SUM(amount_cents) AS amount_total_cents,
+             SUM(recoverable_cents) AS recoverable_total_cents,
              SUM(CASE WHEN #{DISPUTABLE} THEN 1 ELSE 0 END) AS disputable_claims,
              SUM(CASE WHEN verdict = 'needs_evidence' THEN 1 ELSE 0 END) AS needs_evidence_claims,
              SUM(CASE WHEN dispute_deadline >= w.as_of THEN 1 ELSE 0 END) AS window_open_claims
@@ -71,8 +75,8 @@ class DeductionReport
     SQL
     {
       claims: int(totals["claims"]),
-      amount: money(totals["amount_cents"]),
-      recoverable: money(totals["recoverable_cents"]),
+      amount: money(totals["amount_total_cents"]),
+      recoverable: money(totals["recoverable_total_cents"]),
       disputable_claims: int(totals["disputable_claims"]),
       needs_evidence_claims: int(totals["needs_evidence_claims"]),
       window_open_claims: int(totals["window_open_claims"]),
@@ -94,12 +98,12 @@ class DeductionReport
     rows = @warehouse.select(<<~SQL)
       SELECT #{column} AS group_key,
              COUNT(*) AS claims,
-             SUM(amount_cents) AS amount_cents,
-             SUM(recoverable_cents) AS recoverable_cents,
+             SUM(amount_cents) AS amount_total_cents,
+             SUM(recoverable_cents) AS recoverable_total_cents,
              SUM(CASE WHEN #{DISPUTABLE} THEN 1 ELSE 0 END) AS disputable_claims
       FROM deductions
       GROUP BY #{column}
-      ORDER BY SUM(amount_cents) DESC, #{column}
+      ORDER BY amount_total_cents DESC, group_key
     SQL
     { by: by.to_s, groups: rows.map { |row| group(row, "group_key") } }
   end
@@ -111,15 +115,15 @@ class DeductionReport
     rows = @warehouse.select(<<~SQL)
       SELECT store, code,
              COUNT(*) AS claims,
-             SUM(amount_cents) AS amount_cents,
-             SUM(recoverable_cents) AS recoverable_cents,
+             SUM(amount_cents) AS amount_total_cents,
+             SUM(recoverable_cents) AS recoverable_total_cents,
              #{@dialect.date_text('MIN(deduction_date)')} AS first_claim,
              #{@dialect.date_text('MAX(deduction_date)')} AS last_claim
       FROM deductions
       WHERE #{DISPUTABLE} AND recoverable_cents > 0
       GROUP BY store, code
       HAVING COUNT(*) >= #{min_claims}
-      ORDER BY SUM(recoverable_cents) DESC, store, code
+      ORDER BY recoverable_total_cents DESC, store, code
       LIMIT #{limit}
     SQL
     {
@@ -127,7 +131,7 @@ class DeductionReport
       offenders: rows.map do |row|
         {
           store: row["store"], code: row["code"], claims: int(row["claims"]),
-          amount: money(row["amount_cents"]), recoverable: money(row["recoverable_cents"]),
+          amount: money(row["amount_total_cents"]), recoverable: money(row["recoverable_total_cents"]),
           first_claim: row["first_claim"], last_claim: row["last_claim"]
         }
       end
@@ -144,8 +148,8 @@ class DeductionReport
     rows = @warehouse.select(<<~SQL)
       SELECT CASE #{cases.join(' ')} END AS bucket,
              COUNT(*) AS claims,
-             SUM(amount_cents) AS amount_cents,
-             SUM(recoverable_cents) AS recoverable_cents,
+             SUM(amount_cents) AS amount_total_cents,
+             SUM(recoverable_cents) AS recoverable_total_cents,
              SUM(CASE WHEN #{DISPUTABLE} THEN 1 ELSE 0 END) AS disputable_claims
       FROM deductions
       CROSS JOIN (SELECT MAX(as_of_date) AS as_of FROM world_clock) w
@@ -162,8 +166,8 @@ class DeductionReport
     entry = key_column ? { key: row[key_column] } : {}
     entry.merge(
       claims: int(row["claims"]),
-      amount: money(row["amount_cents"]),
-      recoverable: money(row["recoverable_cents"]),
+      amount: money(row["amount_total_cents"]),
+      recoverable: money(row["recoverable_total_cents"]),
       disputable_claims: int(row["disputable_claims"])
     )
   end
