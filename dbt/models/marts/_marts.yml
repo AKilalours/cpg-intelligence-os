@@ -145,3 +145,19 @@ models:
   - name: is_latest
     data_tests:
     - not_null
+- name: fct_invoice_payments
+  description: 'One row per invoice: billed, approved cash applied and when, cash still awaiting review, and the invoice claims against it.'
+  columns:
+  - name: invoice_id
+    data_tests:
+    - unique
+    - not_null
+  - name: matched_cash
+    data_tests:
+    - not_null
+  - name: cash_awaiting_review
+    data_tests:
+    - not_null
+  - name: proposal_would_over_apply
+    data_tests:
+    - not_null

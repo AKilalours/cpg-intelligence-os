@@ -2698,3 +2698,31 @@ fresh Postgres 16 server, then seeded twice (the second run changes nothing).
 of Tesseract each on the build machine, so expect several seconds per read there (the page shows the real time). The server's Tesseract
 version (Debian's) can differ from a Mac's, and the version is recorded on every read. Client addresses come from
 the last X-Forwarded-For entry (`CPGOS_LIVE_PROXY_HOPS`, default 1).
+
+## 146. Analyst SQL over the ledger and real sales (2026-12-15)
+
+**Why.** The questions a brand's finance team asks every week: which claims can still be disputed and in what
+order, which stores claim most per dollar billed, how fast each billing month is collected, which claims repeat,
+and how real sales move. Six dbt models answer them (`dbt/models/marts/analysis/`), on a new invoice-level table,
+`fct_invoice_payments`.
+
+**Choices.**
+- Collected means approved. The matcher proposes some cash, at confidence 0.5, against invoices already fully
+  paid; counting proposals as collected showed 7 invoices paid past 100% ($14,367.60). Only approved cash counts,
+  proposed cash is shown apart, and `proposal_would_over_apply` flags the rest. A dbt test fails if approved cash
+  ever exceeds an invoice.
+- A claim reaches its invoice by `invoice_id`, else by the invoice number the retailer wrote (`raw_invoice_ref`)
+  within the same partner: reconcile leaves `invoice_id` empty, and without this every store scored zero.
+- A repeat claim shares code, reason, invoice, item, period and amount. The claim's store is hidden from
+  analytics (0025); without the amount, ten stores' quarterly spoils claims looked like one claim repeated. With
+  it, exactly the 4 claims the engine calls duplicates are found.
+- An anomaly score needs a full 13-week baseline ending the week before. Spoils are claimed quarterly, so their
+  quarters always stand out; the dashboard says so.
+- `cpgos_analytics` may read `sales_observation`, `product` and `store` (migration 0028): real sales, no labels.
+  The claim's true store stays ungranted, and tests/test_dbt.py still proves every refusal.
+- Dashboard: Evidence (open source, SQL and markdown, builds a static site), over Looker Studio or Tableau
+  Public, because it needs no account, sits in the repo beside the SQL, is built by CI on every pull request, and
+  deploys with the app's GitHub Pages site at /analytics. It reads small CSV extracts written by
+  `scripts/analyst_extract.py`, never the database.
+
+**Result.** docs/analyst/findings.md: three findings, each number tested against docs/analyst/findings.json.

@@ -1,0 +1,72 @@
+version: 2
+models:
+- name: mart_deduction_aging
+  description: 'One row per claim: age, dispute window left, and a work queue of the claims that can still be disputed, by deadline.'
+  columns:
+  - name: deduction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: age_bucket
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: ['0-30', '31-60', '61-90', '91-180', '181+']
+  - name: window_state
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: [no_deadline, window_closed, closing_within_21_days, open]
+  - name: queue_position
+    data_tests:
+    - unique
+- name: mart_deduction_weekly_anomalies
+  description: Claimed dollars per week and code family, zero-filled, scored against the 13 weeks before.
+  columns:
+  - name: week_start
+    data_tests:
+    - not_null
+  - name: claimed_amount
+    data_tests:
+    - not_null
+- name: mart_repeat_claims
+  description: Each claim with how many claims share its exact key, its place in that run, and the days since the one before.
+  columns:
+  - name: deduction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: occurrence
+    data_tests:
+    - not_null
+- name: mart_store_scorecard
+  description: 'One row per store: billing, collection, payment speed and invoice claims, ranked against every store and its state.'
+  columns:
+  - name: store_code
+    data_tests:
+    - unique
+    - not_null
+  - name: claims_quartile
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: [1, 2, 3, 4]
+- name: mart_payment_cohorts
+  description: Invoices by billing month, and the share of each month's billing collected by day 30, 45, 60 and 90.
+  columns:
+  - name: invoice_month
+    data_tests:
+    - unique
+    - not_null
+- name: mart_sales_weekly_trends
+  description: Real weekly M5 revenue by state and category, with last-year growth, anomaly scores and two simple forecasts with their errors.
+  columns:
+  - name: week_start
+    data_tests:
+    - not_null
+  - name: revenue
+    data_tests:
+    - not_null

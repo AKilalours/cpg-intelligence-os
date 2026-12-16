@@ -138,6 +138,14 @@ https://github.com/user-attachments/assets/f604140a-4798-4e19-b2ac-9f0eed854aca
 | Found while fixing the report: tests wrote 220 fake rows into the real model-spend ledger | Tests get their own ledger, and the test run fails if the real one changes (decision 139) | [#55](https://github.com/AKilalours/cpg-intelligence-os/pull/55) |
 | Lost sales may count store-wide zero weeks (closures) as empty shelves | Tested, rule written first: the store-closure idea was not the cause. WI_2 sold 118% of its usual that week and no real store-week fell below 69%; the gate did not ship (decision 140) | [#56](https://github.com/AKilalours/cpg-intelligence-os/pull/56) |
 
+### Analyst view
+
+| | |
+|---|---|
+| **SQL** | 6 dbt analyses with window functions and cohorts: dispute aging, weekly anomalies, repeat claims, store scorecard, payment cohorts, real sales trends ([models](dbt/models/marts/analysis)) |
+| **Dashboard** | [Open the analyst dashboard](https://akilalours.github.io/cpg-intelligence-os/analytics/): Evidence, rebuilt from the marts on every deploy |
+| **Findings** | [Three findings and what a brand should do](docs/analyst/findings.md) |
+
 ### Run it
 
 ```bash

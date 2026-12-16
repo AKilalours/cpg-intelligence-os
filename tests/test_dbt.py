@@ -67,6 +67,30 @@ def test_dbt_role_cannot_read_labels_or_write_the_ledger(conn, sql):
             conn.execute(sql)
 
 
+def test_dbt_role_reads_real_sales_but_still_not_the_claim_store(conn):
+    """The analyst models read the real weekly sales (migration 0028); the claim's true store stays hidden (0025)."""
+    with conn.transaction():
+        conn.execute("SET LOCAL ROLE cpgos_analytics")
+        for t in ("sales_observation", "product", "store"):
+            conn.execute(f"SELECT count(*) FROM {t}")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE cpgos_analytics")
+            conn.execute("SELECT store_id FROM deduction LIMIT 1")
+
+
+def test_analyst_marts_cover_every_claim_invoice_and_store(built):
+    q = lambda sql: built.execute(sql).fetchone()[0]
+    assert q("SELECT count(*) FROM analytics_marts.mart_deduction_aging") == q("SELECT count(*) FROM deduction") > 0
+    assert q("SELECT count(*) FROM analytics_marts.mart_repeat_claims") == q("SELECT count(*) FROM deduction")
+    assert q("SELECT count(*) FROM analytics_marts.fct_invoice_payments") == q("SELECT count(*) FROM invoice") > 0
+    # Collected means approved: no invoice is ever shown as paid past its total.
+    assert q("SELECT count(*) FROM analytics_marts.fct_invoice_payments WHERE matched_cash > total_amount") == 0
+    queue = [r[0] for r in built.execute(
+        "SELECT queue_position FROM analytics_marts.mart_deduction_aging WHERE disputable_now ORDER BY 1")]
+    assert queue == list(range(1, len(queue) + 1))
+
+
 def test_committed_lineage_graph_matches_the_models(db_url, tmp_path):
     _need_dbt()
     r = analytics.run(["parse"], db_url, target=tmp_path / "target", capture=True)

@@ -97,3 +97,13 @@ jobs:
       - run: npm test            # node --test on lib/*.test.ts (the real TypeScript, no rewriting)
       - run: npm run typecheck
       - run: npm run build
+
+  dashboard:
+    # The analyst dashboard (dashboard/, Evidence) must build from the committed extracts before a merge.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bash scripts/build_dashboard.sh "$RUNNER_TEMP/analytics"
