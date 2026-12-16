@@ -1,0 +1,32 @@
+name: deductions-api
+
+on:
+  push:
+    branches: [main]
+    paths: ["deductions-api/**", "public-snapshot/**", ".github/workflows/deductions-api.yml"]
+  pull_request:
+    paths: ["deductions-api/**", "public-snapshot/**", ".github/workflows/deductions-api.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  rails:
+    # Oldest Ruby the locked gems install on (the Gemfile floor) and a current one. Snowflake is never called here: its client
+    # is tested against recorded API replies, and live parity is checked with bin/rails snowflake:parity.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-version: ["3.3", "3.4"]
+    defaults:
+      run:
+        working-directory: deductions-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby-version }}
+          bundler-cache: true
+          working-directory: deductions-api
+      - run: bin/ci

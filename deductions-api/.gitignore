@@ -1,0 +1,12 @@
+/.bundle
+/vendor/bundle
+/log/*
+/tmp/*
+/storage/*
+!/storage/.keep
+/config/master.key
+/config/credentials*.yml.enc
+# Snowflake keys and settings live outside the repo (~/.config/cpg-deductions); never commit one by mistake.
+*.p8
+*.pem
+.env*
