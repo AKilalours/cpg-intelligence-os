@@ -1,0 +1,20 @@
+#!/usr/bin/env ruby
+# Rebuilds data/*.csv from the recorded API answers in ../public-snapshot.
+#   bin/export-snapshot          write the files
+#   bin/export-snapshot --check  write nothing; exit 1 if the files are out of date
+require_relative "../lib/deductions/columns"
+require_relative "../lib/deductions/snapshot_export"
+
+root = File.expand_path("..", __dir__)
+export = Deductions::SnapshotExport.new(File.join(root, "..", "public-snapshot", "snap")).run
+data = File.join(root, "data")
+
+if ARGV.include?("--check")
+  stale = { "deductions.csv" => export.deductions_csv, "world_clock.csv" => export.world_clock_csv }
+          .reject { |name, text| File.exist?(File.join(data, name)) && File.read(File.join(data, name)) == text }
+  abort "Out of date: #{stale.keys.join(', ')}. Run bin/export-snapshot." if stale.any?
+  puts "data/ matches the snapshot: #{export.rows.size} claims, as of #{export.as_of}"
+else
+  export.write(data)
+  puts "Wrote #{export.rows.size} claims, as of #{export.as_of}"
+end

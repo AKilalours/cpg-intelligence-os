@@ -680,6 +680,12 @@ for example by Grafana. Change them in `.env` (`CPGOS_WEB_PORT`, `CPGOS_API_PORT
 All Python commands run through the project's own `.venv`, so a conda or system
 Python in your shell can't be picked up by accident. `make help` lists everything.
 
+## Deductions API in Rails and Snowflake
+
+[`deductions-api/`](deductions-api/README.md) is a Rails service over the 312 generated deduction claims:
+aging, totals by store or code, and repeat offenders, read from SQLite or Snowflake with the same SQL.
+`bin/rails snowflake:parity` checks that both warehouses give identical answers.
+
 ## Limitations (current)
 
 - No learned models or agents yet: reconciliation is rules plus evidence, by

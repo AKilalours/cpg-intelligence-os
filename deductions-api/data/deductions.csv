@@ -1,0 +1,313 @@
+deduction_id,claim_number,partner,store,code,code_family,raw_reason,amount_cents,deduction_date,dispute_deadline,status,verdict,rule,supported_cents,recoverable_cents,engine_version
+1,R-0000006,KeHE,CA_1,IA,adjustment,SHORTAGE,1248,2014-06-25,2014-12-22,open,valid,shortage_matches_receipt,1248,0,deductions-2.2.0
+2,R-0000007,KeHE,CA_1,IA,adjustment,SHORTAGE,1320,2014-06-25,2014-12-22,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+3,R-0000021,KeHE,TX_1,IA,adjustment,SHORTAGE,1320,2014-07-01,2014-12-28,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+4,R-0000041,KeHE,WI_3,IA,adjustment,SHORTAGE,1476,2014-07-12,2015-01-08,open,needs_evidence,shortage_invoice_inconsistent,,0,deductions-2.2.0
+5,R-0000042,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-07-14,2015-01-10,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+6,R-0000043,KeHE,WI_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-07-18,2015-01-14,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+7,R-0000055,KeHE,TX_1,IA,adjustment,SHORTAGE,1992,2014-07-23,2015-01-19,open,valid,shortage_matches_receipt,1992,0,deductions-2.2.0
+8,R-0000066,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,1577,2014-07-28,2015-01-24,open,valid,scan_back_supported,1577,0,deductions-2.2.0
+9,R-0000067,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,5797,2014-07-30,2015-01-26,open,valid,spoils_within_allowance,10170,0,deductions-2.2.0
+10,R-0000068,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,9856,2014-07-30,2015-01-26,open,partially_valid,spoils_over_allowance,8013,1843,deductions-2.2.0
+11,R-0000069,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,21143,2014-07-30,2015-01-26,open,partially_valid,spoils_over_allowance,14582,6561,deductions-2.2.0
+12,R-0000070,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,7613,2014-07-30,2015-01-26,open,valid,spoils_within_allowance,7769,0,deductions-2.2.0
+13,R-0000071,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,4977,2014-07-30,2015-01-26,open,valid,spoils_within_allowance,7658,0,deductions-2.2.0
+14,R-0000072,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,5944,2014-07-30,2015-01-26,open,valid,spoils_within_allowance,10074,0,deductions-2.2.0
+15,R-0000073,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,7979,2014-07-30,2015-01-26,open,valid,spoils_within_allowance,12275,0,deductions-2.2.0
+16,R-0000074,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,12275,2014-07-30,2015-01-26,open,partially_valid,spoils_over_allowance,10061,2214,deductions-2.2.0
+17,R-0000075,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,12986,2014-07-30,2015-01-26,open,partially_valid,spoils_over_allowance,12731,255,deductions-2.2.0
+18,R-0000076,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,12444,2014-07-30,2015-01-26,open,partially_valid,spoils_over_allowance,9427,3017,deductions-2.2.0
+19,R-0000087,KeHE,TX_1,IA,adjustment,SHORTAGE,732,2014-08-06,2015-02-02,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+20,R-0000095,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-08-11,2015-02-07,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+21,R-0000111,KeHE,TX_2,IA,adjustment,SHORTAGE,2220,2014-08-18,2015-02-14,open,valid,shortage_matches_receipt,2220,0,deductions-2.2.0
+22,R-0000112,KeHE,TX_1,IA,adjustment,LATE DELIVERY FEE,25000,2014-08-19,2015-02-15,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+23,R-0000122,KeHE,TX_3,IA,adjustment,SHORTAGE,3708,2014-08-26,2015-02-22,open,valid,shortage_matches_receipt,3708,0,deductions-2.2.0
+24,R-0000123,KeHE,WI_2,IA,adjustment,SHORTAGE,4500,2014-08-28,2015-02-24,open,valid,shortage_matches_receipt,4500,0,deductions-2.2.0
+25,R-0000132,KeHE,CA_1,IA,adjustment,SHORTAGE,1992,2014-09-02,2015-03-01,open,needs_evidence,shortage_no_receipt,,0,deductions-2.2.0
+26,R-0000144,KeHE,CA_4,IA,adjustment,SHORTAGE,1476,2014-09-06,2015-03-05,open,valid,shortage_matches_receipt,1476,0,deductions-2.2.0
+27,R-0000145,KeHE,CA_4,IA,adjustment,SHORTAGE,744,2014-09-07,2015-03-06,open,invalid,shortage_not_on_receipt,0,744,deductions-2.2.0
+28,R-0000154,KeHE,WI_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-09-13,2015-03-12,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+29,R-0000155,KeHE,CA_1,IA,adjustment,SHORTAGE,2064,2014-09-14,2015-03-13,open,valid,shortage_matches_receipt,2064,0,deductions-2.2.0
+30,R-0000156,KeHE,CA_4,IA,adjustment,SHORTAGE,1476,2014-09-17,2015-03-16,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+31,R-0000168,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,364,2014-09-20,2015-03-19,open,valid,scan_back_supported,364,0,deductions-2.2.0
+32,R-0000169,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-09-20,2015-03-19,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+33,R-0000170,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-09-20,2015-03-19,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+34,R-0000171,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,2075,2014-09-25,2015-03-24,open,valid,scan_back_supported,2075,0,deductions-2.2.0
+35,R-0000172,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,396,2014-09-26,2015-03-25,open,valid,scan_back_supported,432,0,deductions-2.2.0
+36,R-0000173,KeHE,CA_2,IA,adjustment,SHORTAGE,1320,2014-09-26,2015-03-25,open,valid,shortage_matches_receipt,1320,0,deductions-2.2.0
+37,R-0000182,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,368,2014-09-28,2015-03-27,open,partially_valid,scan_back_overclaim,299,69,deductions-2.2.0
+38,R-0000183,KeHE,TX_3,IA,adjustment,SHORTAGE,1848,2014-10-02,2015-03-31,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+39,R-0000194,KeHE,WI_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-10-04,2015-04-02,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+40,R-0000206,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,3675,2014-10-11,2015-04-09,open,valid,scan_back_supported,3675,0,deductions-2.2.0
+41,R-0000207,KeHE,WI_2,IA,adjustment,SHORTAGE,2364,2014-10-11,2015-04-09,open,invalid,shortage_not_on_receipt,0,2364,deductions-2.2.0
+42,R-0000208,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,2268,2014-10-15,2015-04-13,open,valid,scan_back_supported,2310,0,deductions-2.2.0
+43,R-0000209,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,368,2014-10-17,2015-04-15,open,partially_valid,scan_back_overclaim,299,69,deductions-2.2.0
+44,R-0000219,KeHE,CA_2,IA,adjustment,SHORTAGE,1860,2014-10-18,2015-04-16,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+45,R-0000220,KeHE,WI_3,IA,adjustment,SHORTAGE,2220,2014-10-19,2015-04-17,open,valid,shortage_matches_receipt,2220,0,deductions-2.2.0
+46,R-0000221,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,2550,2014-10-21,2015-04-19,open,valid,scan_back_supported,2550,0,deductions-2.2.0
+47,R-0000222,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,912,2014-10-23,2015-04-21,open,valid,scan_back_supported,936,0,deductions-2.2.0
+48,R-0000232,KeHE,CA_4,WP,promotion,WALMART PROMO SCANBACK,1395,2014-10-26,2015-04-24,open,valid,scan_back_supported,1395,0,deductions-2.2.0
+49,R-0000233,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,1961,2014-10-26,2015-04-24,open,valid,scan_back_supported,1998,0,deductions-2.2.0
+50,R-0000234,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,5350,2014-10-26,2015-04-24,open,valid,scan_back_supported,5375,0,deductions-2.2.0
+51,R-0000235,KeHE,WI_2,IA,adjustment,SHORTAGE,1476,2014-10-26,2015-04-24,open,valid,shortage_matches_receipt,1476,0,deductions-2.2.0
+52,R-0000236,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,1008,2014-10-27,2015-04-25,open,valid,scan_back_supported,1008,0,deductions-2.2.0
+53,R-0000237,KeHE,WI_1,IA,adjustment,SHORTAGE,1476,2014-10-27,2015-04-25,open,valid,shortage_matches_receipt,1476,0,deductions-2.2.0
+54,R-0000238,KeHE,TX_2,WP,promotion,WALMART PROMO SCANBACK,1200,2014-10-29,2015-04-27,open,partially_valid,scan_back_overclaim,1008,192,deductions-2.2.0
+55,R-0000239,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2014-10-29,2015-04-27,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+56,R-0000240,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,29065,2014-10-30,2015-04-28,open,partially_valid,spoils_over_allowance,23440,5625,deductions-2.2.0
+57,R-0000241,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,16052,2014-10-30,2015-04-28,open,valid,spoils_within_allowance,20580,0,deductions-2.2.0
+58,R-0000242,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,24740,2014-10-30,2015-04-28,open,valid,spoils_within_allowance,32129,0,deductions-2.2.0
+59,R-0000243,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,22938,2014-10-30,2015-04-28,open,partially_valid,spoils_over_allowance,18062,4876,deductions-2.2.0
+60,R-0000244,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,26300,2014-10-30,2015-04-28,open,partially_valid,spoils_over_allowance,19482,6818,deductions-2.2.0
+61,R-0000245,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,16074,2014-10-30,2015-04-28,open,valid,spoils_within_allowance,25514,0,deductions-2.2.0
+62,R-0000246,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,17756,2014-10-30,2015-04-28,open,valid,spoils_within_allowance,29594,0,deductions-2.2.0
+63,R-0000247,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,33843,2014-10-30,2015-04-28,open,partially_valid,spoils_over_allowance,23180,10663,deductions-2.2.0
+64,R-0000248,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,15618,2014-10-30,2015-04-28,open,valid,spoils_within_allowance,28397,0,deductions-2.2.0
+65,R-0000249,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,16695,2014-10-30,2015-04-28,open,valid,spoils_within_allowance,19190,0,deductions-2.2.0
+66,R-0000250,KeHE,CA_2,IA,adjustment,SHORTAGE,4296,2014-10-31,2015-04-29,open,valid,shortage_matches_receipt,4296,0,deductions-2.2.0
+67,R-0000264,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,2376,2014-11-01,2015-04-30,open,partially_valid,scan_back_overclaim,1992,384,deductions-2.2.0
+68,R-0000265,KeHE,CA_4,WP,promotion,WALMART PROMO SCANBACK,576,2014-11-01,2015-04-30,open,needs_evidence,scan_back_pos_incomplete,480,0,deductions-2.2.0
+69,R-0000266,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,1457,2014-11-02,2015-05-01,open,needs_evidence,scan_back_pos_incomplete,1457,0,deductions-2.2.0
+70,R-0000267,KeHE,CA_4,IA,adjustment,SHORTAGE,1860,2014-11-02,2015-05-01,open,valid,shortage_matches_receipt,1860,0,deductions-2.2.0
+71,R-0000268,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,21168,2014-11-07,2015-05-06,open,invalid,scan_back_no_agreement,0,21168,deductions-2.2.0
+72,R-0000269,KeHE,CA_4,IA,adjustment,SHORTAGE,1476,2014-11-07,2015-05-06,open,invalid,shortage_not_on_receipt,0,1476,deductions-2.2.0
+73,R-0000278,KeHE,CA_2,WP,promotion,WALMART PROMO SCANBACK,2170,2014-11-09,2015-05-08,open,needs_evidence,scan_back_missing_fields,,0,deductions-2.2.0
+74,R-0000279,KeHE,CA_2,WP,promotion,WALMART PROMO SCANBACK,2736,2014-11-10,2015-05-09,open,needs_evidence,scan_back_pos_incomplete,1944,0,deductions-2.2.0
+75,R-0000280,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,308,2014-11-10,2015-05-09,open,valid,scan_back_supported,352,0,deductions-2.2.0
+76,R-0000281,KeHE,TX_2,WP,promotion,WALMART PROMO SCANBACK,1891,2014-11-10,2015-05-09,open,valid,scan_back_supported,1891,0,deductions-2.2.0
+77,R-0000282,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,61600,2014-11-10,2015-05-09,open,valid,scan_back_supported,61600,0,deductions-2.2.0
+78,R-0000283,KeHE,WI_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-11-10,2015-05-09,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+79,R-0000284,KeHE,CA_2,IA,adjustment,SHORTAGE,3708,2014-11-12,2015-05-11,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+80,R-0000295,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,600,2014-11-15,2015-05-14,open,partially_valid,scan_back_overclaim,504,96,deductions-2.2.0
+81,R-0000296,KeHE,CA_1,WP,promotion,WALMART PROMO SCANBACK,1728,2014-11-17,2015-05-16,open,valid,scan_back_supported,1728,0,deductions-2.2.0
+82,R-0000297,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,8897,2014-11-18,2015-05-17,open,valid,scan_back_supported,8897,0,deductions-2.2.0
+83,R-0000298,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,1032,2014-11-18,2015-05-17,open,valid,scan_back_supported,1056,0,deductions-2.2.0
+84,R-0000299,KeHE,TX_2,IA,adjustment,SHORTAGE,1992,2014-11-18,2015-05-17,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+85,R-0000300,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,690,2014-11-19,2015-05-18,open,valid,scan_back_supported,720,0,deductions-2.2.0
+86,R-0000301,KeHE,WI_2,IA,adjustment,SHORTAGE,2220,2014-11-19,2015-05-18,open,invalid,shortage_not_on_receipt,0,2220,deductions-2.2.0
+87,R-0000302,KeHE,CA_4,IA,adjustment,SHORTAGE,1176,2014-11-20,2015-05-19,open,invalid,shortage_not_on_receipt,0,1176,deductions-2.2.0
+88,R-0000303,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,21080,2014-11-21,2015-05-20,open,partially_valid,scan_back_overclaim,17112,3968,deductions-2.2.0
+89,R-0000313,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,154,2014-11-23,2015-05-22,open,valid,scan_back_supported,154,0,deductions-2.2.0
+90,R-0000314,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,13051,2014-11-23,2015-05-22,open,valid,scan_back_supported,13051,0,deductions-2.2.0
+91,R-0000315,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,4712,2014-11-23,2015-05-22,open,valid,scan_back_supported,4712,0,deductions-2.2.0
+92,R-0000316,KeHE,CA_1,IA,adjustment,SHORTAGE,2628,2014-11-23,2015-05-22,open,invalid,shortage_not_on_receipt,0,2628,deductions-2.2.0
+93,R-0000317,KeHE,CA_1,WP,promotion,WALMART PROMO SCANBACK,2976,2014-11-24,2015-05-23,open,valid,scan_back_supported,2976,0,deductions-2.2.0
+94,R-0000318,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,1770,2014-11-26,2015-05-25,open,valid,scan_back_supported,1770,0,deductions-2.2.0
+95,R-0000327,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,147,2014-11-29,2015-05-28,open,valid,scan_back_supported,154,0,deductions-2.2.0
+96,R-0000328,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,308,2014-11-30,2015-05-29,open,partially_valid,scan_back_overclaim,44,264,deductions-2.2.0
+97,R-0000329,KeHE,WI_1,IA,adjustment,SHORTAGE,2064,2014-11-30,2015-05-29,open,valid,shortage_matches_receipt,2064,0,deductions-2.2.0
+98,R-0000330,KeHE,WI_2,IA,adjustment,SHORTAGE,2220,2014-12-02,2015-05-31,open,valid,shortage_matches_receipt,2220,0,deductions-2.2.0
+99,R-0000331,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-12-04,2015-06-02,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+100,R-0000343,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,6417,2014-12-06,2015-06-04,open,partially_valid,scan_back_overclaim,5549,868,deductions-2.2.0
+101,R-0000344,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2014-12-08,2015-06-06,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+102,R-0000345,KeHE,CA_3,IA,adjustment,SHORTAGE,1992,2014-12-12,2015-06-10,open,valid,shortage_matches_receipt,1992,0,deductions-2.2.0
+103,R-0000357,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,1060,2014-12-14,2015-06-12,open,partially_valid,scan_back_overclaim,1007,53,deductions-2.2.0
+104,R-0000358,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,34832,2014-12-14,2015-06-12,open,valid,scan_back_supported,34832,0,deductions-2.2.0
+105,R-0000359,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2014-12-14,2015-06-12,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+106,R-0000370,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,848,2014-12-22,2015-06-20,open,needs_evidence,scan_back_pos_incomplete,795,0,deductions-2.2.0
+107,R-0000371,KeHE,TX_1,IA,adjustment,SHORTAGE,7272,2014-12-22,2015-06-20,open,valid,shortage_matches_receipt,7272,0,deductions-2.2.0
+108,R-0000372,KeHE,TX_2,IA,adjustment,SHORTAGE,3708,2014-12-25,2015-06-23,open,invalid,shortage_not_on_receipt,0,3708,deductions-2.2.0
+109,R-0000383,KeHE,WI_2,IA,adjustment,SHORTAGE,2472,2014-12-30,2015-06-28,open,valid,shortage_matches_receipt,2472,0,deductions-2.2.0
+110,R-0000384,KeHE,WI_2,IA,adjustment,SHORTAGE,3708,2015-01-02,2015-07-01,open,valid,shortage_matches_receipt,3708,0,deductions-2.2.0
+111,R-0000396,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,1080,2015-01-03,2015-07-02,open,valid,scan_back_supported,1095,0,deductions-2.2.0
+112,R-0000397,KeHE,TX_2,WP,promotion,WALMART PROMO SCANBACK,44,2015-01-06,2015-07-05,open,valid,scan_back_supported,44,0,deductions-2.2.0
+113,R-0000398,KeHE,TX_2,IA,adjustment,SHORTAGE,5196,2015-01-06,2015-07-05,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+114,R-0000408,KeHE,CA_4,IA,adjustment,SHORTAGE,1488,2015-01-11,2015-07-10,open,valid,shortage_matches_receipt,1488,0,deductions-2.2.0
+115,R-0000409,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,1643,2015-01-13,2015-07-12,open,needs_evidence,scan_back_pos_incomplete,1643,0,deductions-2.2.0
+116,R-0000410,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-01-13,2015-07-12,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+117,R-0000420,KeHE,TX_3,IA,adjustment,SHORTAGE,1848,2015-01-21,2015-07-20,open,valid,shortage_matches_receipt,1848,0,deductions-2.2.0
+118,R-0000421,KeHE,WI_3,IA,adjustment,SHORTAGE,1992,2015-01-22,2015-07-21,open,valid,shortage_matches_receipt,1992,0,deductions-2.2.0
+119,R-0000435,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-01-25,2015-07-24,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+120,R-0000436,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,32,2015-01-29,2015-07-28,open,needs_evidence,scan_back_pos_incomplete,32,0,deductions-2.2.0
+121,R-0000437,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,26950,2015-01-30,2015-07-29,open,partially_valid,spoils_over_allowance,24954,1996,deductions-2.2.0
+122,R-0000438,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,32923,2015-01-30,2015-07-29,open,partially_valid,spoils_over_allowance,21804,11119,deductions-2.2.0
+123,R-0000439,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,17065,2015-01-30,2015-07-29,open,valid,spoils_within_allowance,32198,0,deductions-2.2.0
+124,R-0000440,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,20689,2015-01-30,2015-07-29,open,partially_valid,spoils_over_allowance,19518,1171,deductions-2.2.0
+125,R-0000441,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,15802,2015-01-30,2015-07-29,open,valid,spoils_within_allowance,22902,0,deductions-2.2.0
+126,R-0000442,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,39870,2015-01-30,2015-07-29,open,partially_valid,spoils_over_allowance,26230,13640,deductions-2.2.0
+127,R-0000443,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,24472,2015-01-30,2015-07-29,open,valid,spoils_within_allowance,32629,0,deductions-2.2.0
+128,R-0000444,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,20365,2015-01-30,2015-07-29,open,valid,spoils_within_allowance,27897,0,deductions-2.2.0
+129,R-0000445,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,37610,2015-01-30,2015-07-29,open,partially_valid,spoils_over_allowance,33883,3727,deductions-2.2.0
+130,R-0000446,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,26437,2015-01-30,2015-07-29,open,partially_valid,spoils_over_allowance,24708,1729,deductions-2.2.0
+131,R-0000454,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-02-04,2015-08-03,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+132,R-0000455,KeHE,CA_4,WP,promotion,WALMART PROMO SCANBACK,53,2015-02-06,2015-08-05,open,valid,scan_back_supported,53,0,deductions-2.2.0
+133,R-0000486,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,145,2015-02-21,2015-08-20,open,valid,scan_back_supported,145,0,deductions-2.2.0
+134,R-0000495,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,60,2015-02-28,2015-08-27,open,valid,scan_back_supported,60,0,deductions-2.2.0
+135,R-0000496,KeHE,TX_2,IA,adjustment,SHORTAGE,3708,2015-03-01,2015-08-28,open,invalid,shortage_not_on_receipt,0,3708,deductions-2.2.0
+136,R-0000497,KeHE,WI_1,IA,adjustment,LATE DELIVERY FEE,25000,2015-03-06,2015-09-02,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+137,R-0000507,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,26208,2015-03-08,2015-09-04,open,valid,scan_back_supported,26264,0,deductions-2.2.0
+138,R-0000518,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,70056,2015-03-16,2015-09-12,open,valid,scan_back_supported,70056,0,deductions-2.2.0
+139,R-0000519,KeHE,TX_1,IA,adjustment,SHORTAGE,2148,2015-03-16,2015-09-12,open,valid,shortage_matches_receipt,2148,0,deductions-2.2.0
+140,R-0000531,KeHE,CA_1,IA,adjustment,LATE DELIVERY FEE,25000,2015-03-23,2015-09-19,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+141,R-0000539,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,39592,2015-03-31,2015-09-27,open,needs_evidence,scan_back_pos_incomplete,35728,0,deductions-2.2.0
+142,R-0000540,KeHE,CA_2,IA,adjustment,SHORTAGE,7416,2015-03-31,2015-09-27,open,valid,shortage_matches_receipt,7416,0,deductions-2.2.0
+143,R-0000541,KeHE,CA_1,IA,adjustment,SHORTAGE,5196,2015-04-01,2015-09-28,open,valid,shortage_matches_receipt,5196,0,deductions-2.2.0
+144,R-0000542,KeHE,TX_3,IA,adjustment,SHORTAGE,1848,2015-04-01,2015-09-28,open,valid,shortage_matches_receipt,1848,0,deductions-2.2.0
+145,R-0000555,KeHE,WI_3,IA,adjustment,SHORTAGE,2148,2015-04-08,2015-10-05,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+146,R-0000576,KeHE,CA_1,IA,adjustment,LATE DELIVERY FEE,25000,2015-04-19,2015-10-16,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+147,R-0000577,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-04-22,2015-10-19,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+148,R-0000587,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,1140,2015-04-26,2015-10-23,open,valid,scan_back_supported,1140,0,deductions-2.2.0
+149,R-0000588,KeHE,CA_4,IA,adjustment,LATE DELIVERY FEE,25000,2015-04-26,2015-10-23,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+150,R-0000589,KeHE,WI_3,IA,adjustment,SHORTAGE,732,2015-04-26,2015-10-23,open,valid,shortage_matches_receipt,732,0,deductions-2.2.0
+151,R-0000590,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,39552,2015-04-30,2015-10-27,open,partially_valid,spoils_over_allowance,27658,11894,deductions-2.2.0
+152,R-0000591,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,19865,2015-04-30,2015-10-27,open,needs_evidence,spoils_missing_fields,,0,deductions-2.2.0
+153,R-0000592,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,42910,2015-04-30,2015-10-27,open,partially_valid,spoils_over_allowance,35758,7152,deductions-2.2.0
+154,R-0000593,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,33217,2015-04-30,2015-10-27,open,partially_valid,spoils_over_allowance,20891,12326,deductions-2.2.0
+155,R-0000594,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,34661,2015-04-30,2015-10-27,open,partially_valid,spoils_over_allowance,25486,9175,deductions-2.2.0
+156,R-0000595,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,25772,2015-04-30,2015-10-27,open,valid,spoils_within_allowance,28636,0,deductions-2.2.0
+157,R-0000596,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,24588,2015-04-30,2015-10-27,open,valid,spoils_within_allowance,32784,0,deductions-2.2.0
+158,R-0000597,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,26680,2015-04-30,2015-10-27,open,valid,spoils_within_allowance,28084,0,deductions-2.2.0
+159,R-0000598,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,25254,2015-04-30,2015-10-27,open,valid,spoils_within_allowance,34595,0,deductions-2.2.0
+160,R-0000599,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,43961,2015-04-30,2015-10-27,open,partially_valid,spoils_over_allowance,28546,15415,deductions-2.2.0
+161,R-0000608,KeHE,CA_3,IA,adjustment,SHORTAGE,2628,2015-05-03,2015-10-30,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+162,R-0000609,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,750,2015-05-04,2015-10-31,open,valid,scan_back_supported,750,0,deductions-2.2.0
+163,R-0000610,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,48,2015-05-08,2015-11-04,open,partially_valid,scan_back_overclaim,32,16,deductions-2.2.0
+164,R-0000625,KeHE,CA_4,IA,adjustment,SHORTAGE,1032,2015-05-10,2015-11-06,open,needs_evidence,shortage_no_receipt,,0,deductions-2.2.0
+165,R-0000644,KeHE,WI_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-05-29,2015-11-25,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+166,R-0000667,KeHE,CA_1,IA,adjustment,SHORTAGE,1848,2015-06-08,2015-12-05,open,valid,shortage_matches_receipt,1848,0,deductions-2.2.0
+167,R-0000668,KeHE,CA_2,WP,promotion,WALMART PROMO SCANBACK,5772,2015-06-09,2015-12-06,open,needs_evidence,scan_back_pos_incomplete,4662,0,deductions-2.2.0
+168,R-0000669,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,4884,2015-06-11,2015-12-08,open,valid,scan_back_supported,4884,0,deductions-2.2.0
+169,R-0000678,KeHE,CA_1,WP,promotion,WALMART PROMO SCANBACK,11766,2015-06-13,2015-12-10,open,needs_evidence,scan_back_pos_incomplete,10656,0,deductions-2.2.0
+170,R-0000679,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,42,2015-06-18,2015-12-15,open,valid,scan_back_supported,42,0,deductions-2.2.0
+171,R-0000680,KeHE,CA_4,WP,promotion,WALMART PROMO SCANBACK,7770,2015-06-19,2015-12-16,open,valid,scan_back_supported,7770,0,deductions-2.2.0
+172,R-0000681,KeHE,CA_3,IA,adjustment,SHORTAGE,2364,2015-06-19,2015-12-16,open,valid,shortage_matches_receipt,2364,0,deductions-2.2.0
+173,R-0000695,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,7,2015-06-20,2015-12-17,open,needs_evidence,scan_back_pos_incomplete,0,0,deductions-2.2.0
+174,R-0000696,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,3996,2015-06-21,2015-12-18,open,valid,scan_back_supported,4218,0,deductions-2.2.0
+175,R-0000697,KeHE,CA_4,IA,adjustment,SHORTAGE,1320,2015-06-23,2015-12-20,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+176,R-0000698,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,7104,2015-06-26,2015-12-23,open,needs_evidence,scan_back_pos_incomplete,5550,0,deductions-2.2.0
+177,R-0000699,KeHE,TX_1,IA,adjustment,LATE DELIVERY FEE,25000,2015-06-26,2015-12-23,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+178,R-0000710,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,4218,2015-06-30,2015-12-27,open,valid,scan_back_supported,4218,0,deductions-2.2.0
+179,R-0000711,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,74,2015-07-03,2015-12-30,open,valid,scan_back_supported,74,0,deductions-2.2.0
+180,R-0000712,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-07-03,2015-12-30,open,needs_evidence,late_fee_no_delivery_record,,0,deductions-2.2.0
+181,R-0000715,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,13764,2015-07-05,2016-01-01,open,valid,scan_back_supported,13986,0,deductions-2.2.0
+182,R-0000716,KeHE,TX_2,IA,adjustment,SHORTAGE,1992,2015-07-06,2016-01-02,open,valid,shortage_matches_receipt,1992,0,deductions-2.2.0
+183,R-0000717,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,4440,2015-07-07,2016-01-03,open,valid,scan_back_supported,4440,0,deductions-2.2.0
+184,R-0000718,KeHE,TX_2,WP,promotion,WALMART PROMO SCANBACK,5772,2015-07-08,2016-01-04,open,valid,scan_back_supported,5772,0,deductions-2.2.0
+185,R-0000740,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-07-21,2016-01-17,open,needs_evidence,late_fee_invoice_inconsistent,,0,deductions-2.2.0
+186,R-0000741,KeHE,WI_3,IA,adjustment,SHORTAGE,1992,2015-07-22,2016-01-18,open,invalid,shortage_not_on_receipt,0,1992,deductions-2.2.0
+187,R-0000742,KeHE,CA_1,IA,adjustment,SHORTAGE,1488,2015-07-23,2016-01-19,open,valid,shortage_matches_receipt,1488,0,deductions-2.2.0
+188,R-0000743,KeHE,CA_2,IA,adjustment,SHORTAGE,1668,2015-07-24,2016-01-20,open,valid,shortage_matches_receipt,1668,0,deductions-2.2.0
+189,R-0000756,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,15539,2015-07-30,2016-01-26,open,valid,spoils_within_allowance,28253,0,deductions-2.2.0
+190,R-0000757,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,22743,2015-07-30,2016-01-26,open,partially_valid,spoils_over_allowance,20306,2437,deductions-2.2.0
+191,R-0000758,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,42508,2015-07-30,2016-01-26,open,partially_valid,spoils_over_allowance,34281,8227,deductions-2.2.0
+192,R-0000759,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,21176,2015-07-30,2016-01-26,open,partially_valid,spoils_over_allowance,20167,1009,deductions-2.2.0
+193,R-0000760,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,23004,2015-07-30,2016-01-26,open,valid,spoils_within_allowance,24472,0,deductions-2.2.0
+194,R-0000761,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,17232,2015-07-30,2016-01-26,open,valid,spoils_within_allowance,28250,0,deductions-2.2.0
+195,R-0000762,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,18996,2015-07-30,2016-01-26,open,valid,spoils_within_allowance,34537,0,deductions-2.2.0
+196,R-0000763,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,35141,2015-07-30,2016-01-26,open,partially_valid,spoils_over_allowance,26422,8719,deductions-2.2.0
+197,R-0000764,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,29495,2015-07-30,2016-01-26,open,valid,spoils_within_allowance,33902,0,deductions-2.2.0
+198,R-0000765,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,27052,2015-07-30,2016-01-26,open,partially_valid,spoils_over_allowance,23730,3322,deductions-2.2.0
+199,R-0000778,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,1710,2015-08-01,2016-01-28,open,valid,scan_back_supported,1710,0,deductions-2.2.0
+200,R-0000779,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-08-07,2016-02-03,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+201,R-0000799,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,3240,2015-08-18,2016-02-14,open,needs_evidence,scan_back_pos_incomplete,3120,0,deductions-2.2.0
+202,R-0000811,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,910,2015-08-23,2016-02-19,open,valid,scan_back_supported,910,0,deductions-2.2.0
+203,R-0000812,KeHE,TX_1,IA,adjustment,SHORTAGE,1248,2015-08-23,2016-02-19,open,valid,shortage_matches_receipt,1248,0,deductions-2.2.0
+204,R-0000813,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-08-24,2016-02-20,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+205,R-0000814,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-08-27,2016-02-23,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+206,R-0000815,KeHE,WI_1,IA,adjustment,SHORTAGE,4536,2015-08-28,2016-02-24,open,valid,shortage_matches_receipt,4536,0,deductions-2.2.0
+207,R-0000826,KeHE,WI_1,IA,adjustment,LATE DELIVERY FEE,25000,2015-08-30,2016-02-26,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+208,R-0000827,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-08-31,2016-02-27,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+209,R-0000828,KeHE,CA_3,IA,adjustment,SHORTAGE,1992,2015-08-31,2016-02-27,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+210,R-0000829,KeHE,CA_2,IA,adjustment,SHORTAGE,2148,2015-08-31,2016-02-27,open,valid,shortage_matches_receipt,2148,0,deductions-2.2.0
+211,R-0000830,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,4160,2015-09-03,2016-03-01,open,valid,scan_back_supported,4160,0,deductions-2.2.0
+212,R-0000831,KeHE,CA_1,IA,adjustment,SHORTAGE,1320,2015-09-03,2016-03-01,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+213,R-0000840,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,80,2015-09-06,2016-03-04,open,partially_valid,scan_back_overclaim,64,16,deductions-2.2.0
+214,R-0000841,KeHE,TX_3,IA,adjustment,SHORTAGE,1668,2015-09-07,2016-03-05,open,valid,shortage_matches_receipt,1668,0,deductions-2.2.0
+215,R-0000842,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,1534,2015-09-11,2016-03-09,open,valid,scan_back_supported,1534,0,deductions-2.2.0
+216,R-0000852,KeHE,CA_4,IA,adjustment,SHORTAGE,4608,2015-09-14,2016-03-12,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+217,R-0000863,KeHE,WI_1,IA,adjustment,SHORTAGE,7428,2015-09-19,2016-03-17,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+218,R-0000877,KeHE,CA_2,IA,adjustment,SHORTAGE,4824,2015-09-26,2016-03-24,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+219,R-0000878,KeHE,CA_1,IA,adjustment,SHORTAGE,2148,2015-09-29,2016-03-27,open,valid,shortage_matches_receipt,2148,0,deductions-2.2.0
+220,R-0000888,KeHE,TX_3,IA,adjustment,SHORTAGE,1476,2015-10-03,2016-03-31,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+221,R-0000889,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,610,2015-10-06,2016-04-03,open,valid,scan_back_supported,610,0,deductions-2.2.0
+222,R-0000890,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,354,2015-10-06,2016-04-03,open,valid,scan_back_supported,472,0,deductions-2.2.0
+223,R-0000891,KeHE,WI_1,IA,adjustment,SHORTAGE,732,2015-10-07,2016-04-04,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+224,R-0000892,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,4160,2015-10-09,2016-04-06,open,invalid,scan_back_duplicate,0,4160,deductions-2.2.0
+225,R-0000893,KeHE,CA_4,IA,adjustment,SHORTAGE,3180,2015-10-09,2016-04-06,open,valid,shortage_matches_receipt,3180,0,deductions-2.2.0
+226,R-0000902,KeHE,CA_2,WP,promotion,WALMART PROMO SCANBACK,840,2015-10-13,2016-04-10,open,valid,scan_back_supported,840,0,deductions-2.2.0
+227,R-0000903,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,118,2015-10-15,2016-04-12,open,valid,scan_back_supported,118,0,deductions-2.2.0
+228,R-0000904,KeHE,CA_4,IA,adjustment,SHORTAGE,1320,2015-10-16,2016-04-13,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+229,R-0000919,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,1140,2015-10-20,2016-04-17,open,valid,scan_back_supported,1140,0,deductions-2.2.0
+230,R-0000920,KeHE,WI_2,IA,adjustment,SHORTAGE,4608,2015-10-21,2016-04-18,open,valid,shortage_matches_receipt,4608,0,deductions-2.2.0
+231,R-0000921,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,186,2015-10-22,2016-04-19,open,valid,scan_back_supported,186,0,deductions-2.2.0
+232,R-0000929,KeHE,WI_2,IA,adjustment,SHORTAGE,2628,2015-10-25,2016-04-22,open,valid,shortage_matches_receipt,2628,0,deductions-2.2.0
+233,R-0000930,KeHE,CA_4,IA,adjustment,SHORTAGE,4536,2015-10-28,2016-04-25,open,valid,shortage_matches_receipt,4536,0,deductions-2.2.0
+234,R-0000931,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,16244,2015-10-30,2016-04-27,open,valid,spoils_within_allowance,25382,0,deductions-2.2.0
+235,R-0000932,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,28773,2015-10-30,2016-04-27,open,partially_valid,spoils_over_allowance,26641,2132,deductions-2.2.0
+236,R-0000933,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,27385,2015-10-30,2016-04-27,open,valid,spoils_within_allowance,34231,0,deductions-2.2.0
+237,R-0000934,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,24063,2015-10-30,2016-04-27,open,partially_valid,spoils_over_allowance,21108,2955,deductions-2.2.0
+238,R-0000935,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,38313,2015-10-30,2016-04-27,open,partially_valid,spoils_over_allowance,26242,12071,deductions-2.2.0
+239,R-0000936,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,41421,2015-10-30,2016-04-27,open,partially_valid,spoils_over_allowance,28764,12657,deductions-2.2.0
+240,R-0000937,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,23838,2015-10-30,2016-04-27,open,valid,spoils_within_allowance,34054,0,deductions-2.2.0
+241,R-0000938,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,32838,2015-10-30,2016-04-27,open,partially_valid,spoils_over_allowance,27365,5473,deductions-2.2.0
+242,R-0000939,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,61544,2015-10-30,2016-04-27,open,partially_valid,spoils_over_allowance,41030,20514,deductions-2.2.0
+243,R-0000940,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,15759,2015-10-30,2016-04-27,open,valid,spoils_within_allowance,23878,0,deductions-2.2.0
+244,R-0000965,KeHE,CA_4,IA,adjustment,LATE DELIVERY FEE,25000,2015-11-12,2016-05-10,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+245,R-0000974,KeHE,CA_1,IA,adjustment,LATE DELIVERY FEE,25000,2015-11-14,2016-05-12,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+246,R-0000975,KeHE,CA_4,IA,adjustment,SHORTAGE,1848,2015-11-14,2016-05-12,open,valid,shortage_matches_receipt,1848,0,deductions-2.2.0
+247,R-0000976,KeHE,CA_2,WP,promotion,WALMART PROMO SCANBACK,290,2015-11-15,2016-05-13,open,invalid,scan_back_no_agreement,0,290,deductions-2.2.0
+248,R-0000977,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,588,2015-11-16,2016-05-14,open,valid,scan_back_supported,588,0,deductions-2.2.0
+249,R-0000987,KeHE,CA_3,IA,adjustment,SHORTAGE,2220,2015-11-23,2016-05-21,open,invalid,shortage_not_on_receipt,0,2220,deductions-2.2.0
+250,R-0000988,KeHE,TX_3,IA,adjustment,SHORTAGE,1908,2015-11-24,2016-05-22,open,valid,shortage_matches_receipt,1908,0,deductions-2.2.0
+251,R-0000999,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,144,2015-11-28,2016-05-26,open,valid,scan_back_supported,144,0,deductions-2.2.0
+252,R-0001000,KeHE,CA_4,IA,adjustment,SHORTAGE,1848,2015-11-28,2016-05-26,open,invalid,shortage_not_on_receipt,0,1848,deductions-2.2.0
+253,R-0001001,KeHE,CA_3,IA,adjustment,LATE DELIVERY FEE,25000,2015-11-29,2016-05-27,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+254,R-0001002,KeHE,CA_2,IA,adjustment,SHORTAGE,4824,2015-12-03,2016-05-31,open,valid,shortage_matches_receipt,4824,0,deductions-2.2.0
+255,R-0001014,KeHE,CA_3,IA,adjustment,SHORTAGE,2148,2015-12-08,2016-06-05,open,valid,shortage_matches_receipt,2148,0,deductions-2.2.0
+256,R-0001024,KeHE,CA_4,IA,adjustment,SHORTAGE,732,2015-12-14,2016-06-11,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+257,R-0001025,KeHE,CA_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-12-15,2016-06-12,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+258,R-0001026,KeHE,TX_3,IA,adjustment,SHORTAGE,2592,2015-12-15,2016-06-12,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+259,R-0001041,KeHE,WI_2,IA,adjustment,LATE DELIVERY FEE,25000,2015-12-22,2016-06-19,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+260,R-0001042,KeHE,WI_2,IA,adjustment,SHORTAGE,4044,2015-12-25,2016-06-22,open,valid,shortage_matches_receipt,4044,0,deductions-2.2.0
+261,R-0001051,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,1242,2015-12-28,2016-06-25,open,valid,scan_back_supported,1242,0,deductions-2.2.0
+262,R-0001052,KeHE,CA_1,IA,adjustment,SHORTAGE,2220,2015-12-29,2016-06-26,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+263,R-0001053,KeHE,WI_3,WP,promotion,WALMART PROMO SCANBACK,1298,2015-12-31,2016-06-28,open,valid,scan_back_supported,1298,0,deductions-2.2.0
+264,R-0001054,KeHE,WI_2,IA,adjustment,SHORTAGE,1860,2016-01-01,2016-06-29,open,invalid,shortage_not_on_receipt,0,1860,deductions-2.2.0
+265,R-0001062,KeHE,CA_1,IA,adjustment,SHORTAGE,4044,2016-01-03,2016-07-01,open,valid,shortage_matches_receipt,4044,0,deductions-2.2.0
+266,R-0001063,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,264,2016-01-04,2016-07-02,open,invalid,scan_back_no_agreement,0,264,deductions-2.2.0
+267,R-0001071,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,96,2016-01-09,2016-07-07,open,valid,scan_back_supported,96,0,deductions-2.2.0
+268,R-0001072,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,21,2016-01-14,2016-07-12,open,needs_evidence,scan_back_pos_incomplete,21,0,deductions-2.2.0
+269,R-0001087,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,7,2016-01-16,2016-07-14,open,valid,scan_back_supported,7,0,deductions-2.2.0
+270,R-0001088,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,377,2016-01-18,2016-07-16,open,valid,scan_back_supported,377,0,deductions-2.2.0
+271,R-0001109,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,23169,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,21453,1716,deductions-2.2.0
+272,R-0001110,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,19090,2016-01-30,2016-07-28,open,valid,spoils_within_allowance,23863,0,deductions-2.2.0
+273,R-0001111,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,30600,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,29423,1177,deductions-2.2.0
+274,R-0001112,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,27841,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,19469,8372,deductions-2.2.0
+275,R-0001113,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,23890,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,22753,1137,deductions-2.2.0
+276,R-0001114,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,28359,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,26018,2341,deductions-2.2.0
+277,R-0001115,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,21511,2016-01-30,2016-07-28,open,valid,spoils_within_allowance,35852,0,deductions-2.2.0
+278,R-0001116,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,16952,2016-01-30,2016-07-28,open,valid,spoils_within_allowance,25685,0,deductions-2.2.0
+279,R-0001117,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,51147,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,39344,11803,deductions-2.2.0
+280,R-0001118,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,31994,2016-01-30,2016-07-28,open,partially_valid,spoils_over_allowance,25596,6398,deductions-2.2.0
+281,R-0001119,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,306,2016-02-01,2016-07-30,open,valid,scan_back_supported,306,0,deductions-2.2.0
+282,R-0001138,KeHE,WI_2,IA,adjustment,LATE DELIVERY FEE,25000,2016-02-18,2016-08-16,open,invalid,late_fee_on_time_delivery,0,25000,deductions-2.2.0
+283,R-0001181,KeHE,WI_3,IA,adjustment,LATE DELIVERY FEE,25000,2016-03-13,2016-09-09,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+284,R-0001182,KeHE,CA_2,IA,adjustment,SHORTAGE,936,2016-03-15,2016-09-11,open,invalid,shortage_not_on_receipt,0,936,deductions-2.2.0
+285,R-0001201,KeHE,CA_1,IA,adjustment,LATE DELIVERY FEE,25000,2016-03-30,2016-09-26,open,needs_evidence,late_fee_no_delivery_record,,0,deductions-2.2.0
+286,R-0001209,KeHE,TX_1,IA,adjustment,SHORTAGE,1860,2016-04-02,2016-09-29,open,valid,shortage_matches_receipt,1860,0,deductions-2.2.0
+287,R-0001210,KeHE,TX_2,IA,adjustment,LATE DELIVERY FEE,25000,2016-04-05,2016-10-02,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+288,R-0001222,KeHE,WI_1,IA,adjustment,SHORTAGE,4824,2016-04-10,2016-10-07,open,invalid,shortage_not_on_receipt,0,4824,deductions-2.2.0
+289,R-0001223,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2016-04-14,2016-10-11,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+290,R-0001224,KeHE,TX_3,IA,adjustment,LATE DELIVERY FEE,25000,2016-04-15,2016-10-12,open,valid,late_fee_supported,25000,0,deductions-2.2.0
+291,R-0001239,KeHE,WI_1,IA,adjustment,SHORTAGE,4668,2016-04-17,2016-10-14,open,valid,shortage_matches_receipt,4668,0,deductions-2.2.0
+292,R-0001240,KeHE,WI_2,IA,adjustment,SHORTAGE,7428,2016-04-18,2016-10-15,open,valid,shortage_matches_receipt,7428,0,deductions-2.2.0
+293,R-0001241,KeHE,TX_1,IA,adjustment,LATE DELIVERY FEE,25000,2016-04-20,2016-10-17,open,needs_evidence,late_fee_invoice_not_found,,0,deductions-2.2.0
+294,R-0001259,KeHE,CA_1,WG,spoils_returns,WALMART SPOILS,22767,2016-04-30,2016-10-27,open,partially_valid,spoils_over_allowance,21891,876,deductions-2.2.0
+295,R-0001260,KeHE,CA_2,WG,spoils_returns,WALMART SPOILS,25997,2016-04-30,2016-10-27,open,partially_valid,spoils_over_allowance,25740,257,deductions-2.2.0
+296,R-0001261,KeHE,CA_3,WG,spoils_returns,WALMART SPOILS,26804,2016-04-30,2016-10-27,open,valid,spoils_within_allowance,29783,0,deductions-2.2.0
+297,R-0001262,KeHE,CA_4,WG,spoils_returns,WALMART SPOILS,28026,2016-04-30,2016-10-27,open,needs_evidence,spoils_missing_fields,,0,deductions-2.2.0
+298,R-0001263,KeHE,TX_1,WG,spoils_returns,WALMART SPOILS,32270,2016-04-30,2016-10-27,open,partially_valid,spoils_over_allowance,21230,11040,deductions-2.2.0
+299,R-0001264,KeHE,TX_2,WG,spoils_returns,WALMART SPOILS,17164,2016-04-30,2016-10-27,open,valid,spoils_within_allowance,24521,0,deductions-2.2.0
+300,R-0001265,KeHE,TX_3,WG,spoils_returns,WALMART SPOILS,34739,2016-04-30,2016-10-27,open,partially_valid,spoils_over_allowance,33727,1012,deductions-2.2.0
+301,R-0001266,KeHE,WI_1,WG,spoils_returns,WALMART SPOILS,33468,2016-04-30,2016-10-27,open,partially_valid,spoils_over_allowance,26774,6694,deductions-2.2.0
+302,R-0001267,KeHE,WI_2,WG,spoils_returns,WALMART SPOILS,45847,2016-04-30,2016-10-27,open,valid,spoils_within_allowance,46783,0,deductions-2.2.0
+303,R-0001268,KeHE,WI_3,WG,spoils_returns,WALMART SPOILS,14855,2016-04-30,2016-10-27,open,valid,spoils_within_allowance,27009,0,deductions-2.2.0
+304,R-0001269,KeHE,CA_2,WP,promotion,WALMART PROMO SCANBACK,58,2016-05-02,2016-10-29,open,valid,scan_back_supported,58,0,deductions-2.2.0
+305,R-0001270,KeHE,TX_1,WP,promotion,WALMART PROMO SCANBACK,420,2016-05-02,2016-10-29,open,valid,scan_back_supported,420,0,deductions-2.2.0
+306,R-0001280,KeHE,WI_1,WP,promotion,WALMART PROMO SCANBACK,8184,2016-05-09,2016-11-05,open,needs_evidence,scan_back_pos_incomplete,7750,0,deductions-2.2.0
+307,R-0001281,KeHE,WI_1,IA,adjustment,SHORTAGE,2220,2016-05-09,2016-11-05,open,needs_evidence,shortage_invoice_not_found,,0,deductions-2.2.0
+308,R-0001282,KeHE,CA_2,IA,adjustment,LATE DELIVERY FEE,25000,2016-05-12,2016-11-08,open,invalid,late_fee_on_time_delivery,0,25000,deductions-2.2.0
+309,R-0001283,KeHE,TX_1,IA,adjustment,SHORTAGE,1848,2016-05-12,2016-11-08,open,valid,shortage_matches_receipt,1848,0,deductions-2.2.0
+310,R-0001294,KeHE,CA_3,WP,promotion,WALMART PROMO SCANBACK,112,2016-05-14,2016-11-10,open,valid,scan_back_supported,140,0,deductions-2.2.0
+311,R-0001295,KeHE,WI_2,WP,promotion,WALMART PROMO SCANBACK,12834,2016-05-16,2016-11-12,open,valid,scan_back_supported,12834,0,deductions-2.2.0
+312,R-0001296,KeHE,TX_3,WP,promotion,WALMART PROMO SCANBACK,3906,2016-05-17,2016-11-13,open,valid,scan_back_within_tolerance,3844,0,deductions-2.2.0
