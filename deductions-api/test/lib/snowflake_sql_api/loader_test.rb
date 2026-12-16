@@ -18,8 +18,8 @@ class SnowflakeLoaderTest < ActiveSupport::TestCase
 
   def csv_totals
     { "claims" => csv_rows.size.to_s,
-      "amount_cents" => csv_rows.sum { |row| cents(row, "amount_cents") }.to_s,
-      "recoverable_cents" => csv_rows.sum { |row| cents(row, "recoverable_cents") }.to_s }
+      "amount_total_cents" => csv_rows.sum { |row| cents(row, "amount_cents") }.to_s,
+      "recoverable_total_cents" => csv_rows.sum { |row| cents(row, "recoverable_cents") }.to_s }
   end
 
   def load_with(client)
@@ -52,7 +52,7 @@ class SnowflakeLoaderTest < ActiveSupport::TestCase
   end
 
   test "does not swap when the side table's totals are wrong" do
-    client = RecordingClient.new(csv_totals.merge("amount_cents" => "1"))
+    client = RecordingClient.new(csv_totals.merge("amount_total_cents" => "1"))
     assert_raises(SnowflakeSqlApi::QueryError) { load_with(client) }
     refute client.calls.any? { |sql, _| sql.include?("SWAP") }
   end

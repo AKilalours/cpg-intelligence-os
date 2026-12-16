@@ -90,10 +90,11 @@ module SnowflakeSqlApi
 
     def check!(table, expected)
       row = @client.query(<<~SQL).first
-        SELECT COUNT(*) AS claims, SUM(amount_cents) AS amount_cents, SUM(recoverable_cents) AS recoverable_cents
+        SELECT COUNT(*) AS claims, SUM(amount_cents) AS amount_total_cents, SUM(recoverable_cents) AS recoverable_total_cents
         FROM #{table}
       SQL
-      found = row.to_h.transform_keys(&:to_sym).transform_values { |value| Integer(value.to_s, 10) }
+      found = { claims: "claims", amount_cents: "amount_total_cents", recoverable_cents: "recoverable_total_cents" }
+              .transform_values { |name| Integer(row.fetch(name).to_s, 10) }
       return if found == expected
 
       raise QueryError, "#{table} holds #{found}, expected #{expected}; DEDUCTIONS was not replaced"
