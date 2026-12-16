@@ -2726,3 +2726,38 @@ and how real sales move. Six dbt models answer them (`dbt/models/marts/analysis/
   `scripts/analyst_extract.py`, never the database.
 
 **Result.** docs/analyst/findings.md: three findings, each number tested against docs/analyst/findings.json.
+
+## 147. Writing approved cash back to the ERP, exactly once (2026-12-15)
+
+**The gap today.** A match that a reviewer approves, or that the engine posts in a lane that earned autonomy, changes
+our database only. The brand's ERP, where its books close, never hears of it, so someone retypes it, and retyped
+cash can be entered twice or not at all.
+
+**What changes.** Migration 0029 adds `erp_outbox`. A trigger on `cash_application` writes one instruction in the
+same transaction as the approval or the reversal, so either both exist or neither does. Each instruction carries an
+idempotency key (sha256 of a version tag, the kind and the match id) and exactly what the ERP is asked to post.
+Only the trigger can create an instruction: the engine, reviewer and sender roles cannot insert one, and the sender
+can only mark one delivered. The sender (`cpgos/erp/sender.py`) claims one row with `FOR UPDATE SKIP LOCKED`, asks
+the ERP whether the entry is already there, posts only if it is not, and records the ERP's document number. A
+reverse is sent only after its apply is recorded. If the ERP already holds the reference with other values, the
+instruction is held as a conflict for a person and nothing is overwritten. `cpgos/erp/tieout.py` checks both sides:
+duplicates, missing entries, orphans, amount differences, and net cash per invoice.
+
+**The ERP is a stand-in.** Connecting a real ERP needs a customer's sandbox. `erp_standin` is a separate schema
+reached only through its own role and its own connection, so our transaction can never roll it back. By default it
+does not refuse a repeated reference, which is the hard case; a mode that does refuse is tested too.
+
+**The bar.** Under seeded faults (25% of calls refused before writing, 25% of answers lost after the ERP committed,
+10% of lookups failing), four senders at once, and senders killed with SIGKILL just before the ERP call and just
+after the ERP committed, the tie-out must find 0 duplicates, 0 missing entries, 0 orphans, 0 amount differences,
+and every invoice netting to the same cash on both sides. The same faults are run against a sender that simply
+retries, to show the failure this prevents.
+
+**Result (tests/test_erp_writeback.py, the test world).** 76 instructions; 33 refused calls, 19 lost answers and 17
+failed lookups: **0** duplicates, **0** missing, ties out. Each of the 19 lost answers was found in the ERP on the
+next try and recorded, not posted again. A sender that simply retries, same rates: 22 lost answers became **22**
+duplicate postings. Four senders at once plus two killed senders: ties out.
+
+**Limits.** A stand-in, not a real ERP: no NetSuite, QuickBooks or SAP connector is built. The sender is not
+scheduled; it runs when called. The faults are seeded probabilities, not production traffic. An entry keyed by hand
+in the ERP with the same reference and the same values is adopted as delivered.
