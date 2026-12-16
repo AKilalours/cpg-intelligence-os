@@ -2761,3 +2761,39 @@ duplicate postings. Four senders at once plus two killed senders: ties out.
 **Limits.** A stand-in, not a real ERP: no NetSuite, QuickBooks or SAP connector is built. The sender is not
 scheduled; it runs when called. The faults are seeded probabilities, not production traffic. An entry keyed by hand
 in the ERP with the same reference and the same values is adopted as delivered.
+
+## 148. Learning from reviewer corrections on deduction reasons (rule written 2026-12-16, before the score)
+
+**The gap today.** When a person tells us what a deduction line means, the answer settles that line only. The
+next line worded the same way goes back to a person, or worse, the reader accepts its own wrong guess. Corrections
+already become regression tests (decision 70); they do not yet reduce the work.
+
+**What changes.** `cpgos/codes/learn.py` keeps each person's answer, attributed, beside the reader. A new line is
+compared with remembered wordings (character 3-gram Jaccard after dropping PO, invoice, store, week, date and case
+noise). If at least two people answered the same category for that wording, and nobody answered another, the
+memory decides. If people disagreed, a person decides. Otherwise Naive Bayes decides when its margin is at least
+0.5, and a person decides below that. The reader is never retrained.
+
+**How the rule was chosen.** `make corrections-design`, on the first unseen set only (already a development set):
+margin in {0.3, 0.5, 0.6}, similarity in {0.4, 0.5, 0.6}, confirmations in {1, 2}, each run with people always
+right and with 5% of their answers wrong. Choice: fewest wrong acceptances at either error rate, then fewest
+reviews. One confirmation accepted 18 wrong answers in 400 lines when 5% of people's answers were wrong: a single
+mistaken correction taught the memory to repeat it. Two agreeing confirmations accepted none.
+
+**The bar, scored once on the second unseen set** (`make corrections-score`). People answer during the first 400
+lines; the last 400 are scored. Against the same stream with no memory, the rule must send fewer lines to people
+and accept no more wrong answers, with people always right and with 5% wrong. Seen phrasings must stay at 100%
+after learning.
+
+**Limits.** Generated reason text, not real remittances. The gain depends on how often a wording repeats; here
+each unseen wording repeats about 27 times in 800 lines, which the generator sets. Real remittance systems do print
+the same phrase every time, but the real rate is unmeasured. Memory learns wordings, not meaning: what people taught
+on one set says little about new wordings (the report measures this transfer).
+
+**Result (reports/corrections-1.0.0_test.json, scored once).** Last 400 lines of the second unseen set. With no
+memory: 249 lines to people (62.3%), 2 wrong answers accepted. With memory, people always right: **34** to people
+(8.5%), **0** wrong accepted; the share sent to people fell from 34% in the first 100 lines to 7% in the last 100,
+from 105 remembered answers. With 5% of people's answers wrong: **92** to people (23%), **0** wrong accepted; the
+one-confirmation variant, not shipped, accepted **12** wrong. Seen phrasings after learning: 400 of 400 right, none
+sent to people. What people taught on the first unseen set, applied to the second: no change (62.5% to people), so
+the memory learns wordings, not meaning, as expected.

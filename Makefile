@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build live-api live-samples live-lock live-seed live-check dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report corrections-design corrections-score reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build live-api live-samples live-lock live-seed live-check dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -176,6 +176,12 @@ codes-paired: $(PY)  ## Addition 12: readers compared on the same unseen phrasin
 
 codes-report: $(PY)  ## Addition 12: every reader's score side by side
 	$(PY) scripts/codes.py report
+
+corrections-design: $(PY)  ## Decision 148: how the corrections rule was chosen, on the first unseen set only ($0)
+	$(PY) scripts/learn_corrections.py design
+
+corrections-score: $(PY)  ## Decision 148: the frozen corrections rule, once, on the second unseen set ($0)
+	$(PY) scripts/learn_corrections.py score
 
 agent-seeds: $(PY)  ## The frozen agent vs the engine on fresh worlds (SEEDS=8), claim by claim, exact paired test ($0)
 	SEEDS=$(SEEDS) KEEP=$(KEEP) $(PY) scripts/agent_seeds.py

@@ -1,0 +1,132 @@
+{
+ "rule": "corrections-1.0.0",
+ "data": "reasons-1.1.0",
+ "stream": "unseen set 2, 800 lines, in order",
+ "scored": "second half (400 lines); people answer the first half",
+ "margin": 0.5,
+ "similarity": 0.5,
+ "confirmations": 2,
+ "runs": {
+  "reviewer_error_0pct": {
+   "no_memory": {
+    "lines": 400,
+    "sent_to_people": 249,
+    "review_rate": 0.6225,
+    "accepted_wrong": 2,
+    "accepted_wrong_rate": 0.005,
+    "by_route": {
+     "person": 249,
+     "reader": 151
+    }
+   },
+   "with_memory": {
+    "lines": 400,
+    "sent_to_people": 34,
+    "review_rate": 0.085,
+    "accepted_wrong": 0,
+    "accepted_wrong_rate": 0.0,
+    "by_route": {
+     "memory": 308,
+     "reader": 58,
+     "person": 27,
+     "blocked": 7
+    }
+   },
+   "one_confirmation_not_shipped": {
+    "lines": 400,
+    "sent_to_people": 28,
+    "review_rate": 0.07,
+    "accepted_wrong": 0,
+    "accepted_wrong_rate": 0.0,
+    "by_route": {
+     "memory": 332,
+     "reader": 40,
+     "blocked": 7,
+     "person": 21
+    }
+   },
+   "review_rate_per_100_lines": [
+    0.34,
+    0.19,
+    0.12,
+    0.06,
+    0.09,
+    0.09,
+    0.09,
+    0.07
+   ],
+   "corrections_remembered": 105,
+   "seen_phrasings_after_learning": {
+    "n": 400,
+    "right": 400,
+    "sent_to_people": 0
+   }
+  },
+  "reviewer_error_5pct": {
+   "no_memory": {
+    "lines": 400,
+    "sent_to_people": 249,
+    "review_rate": 0.6225,
+    "accepted_wrong": 2,
+    "accepted_wrong_rate": 0.005,
+    "by_route": {
+     "person": 249,
+     "reader": 151
+    }
+   },
+   "with_memory": {
+    "lines": 400,
+    "sent_to_people": 92,
+    "review_rate": 0.23,
+    "accepted_wrong": 0,
+    "accepted_wrong_rate": 0.0,
+    "by_route": {
+     "blocked": 68,
+     "memory": 253,
+     "reader": 55,
+     "person": 24
+    }
+   },
+   "one_confirmation_not_shipped": {
+    "lines": 400,
+    "sent_to_people": 51,
+    "review_rate": 0.1275,
+    "accepted_wrong": 12,
+    "accepted_wrong_rate": 0.03,
+    "by_route": {
+     "blocked": 30,
+     "memory": 309,
+     "reader": 40,
+     "person": 21
+    }
+   },
+   "review_rate_per_100_lines": [
+    0.41,
+    0.34,
+    0.27,
+    0.22,
+    0.21,
+    0.18,
+    0.29,
+    0.24
+   ],
+   "corrections_remembered": 216,
+   "seen_phrasings_after_learning": {
+    "n": 400,
+    "right": 400,
+    "sent_to_people": 0
+   }
+  }
+ },
+ "transfer_from_set_1_to_set_2": {
+  "lines": 800,
+  "sent_to_people": 500,
+  "review_rate": 0.625,
+  "accepted_wrong": 2,
+  "accepted_wrong_rate": 0.0025,
+  "by_route": {
+   "person": 500,
+   "reader": 300
+  }
+ }
+}
