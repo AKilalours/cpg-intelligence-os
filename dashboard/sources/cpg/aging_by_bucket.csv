@@ -1,0 +1,12 @@
+age_bucket,age_bucket_order,code_family,claims,claimed
+0-30,1,adjustment,3,290.68
+0-30,1,promotion,6,255.14
+0-30,1,spoils_returns,10,2819.37
+31-60,2,adjustment,9,1437.8
+61-90,3,adjustment,2,259.36
+91-180,4,adjustment,14,1262.2
+91-180,4,promotion,9,37.55
+91-180,4,spoils_returns,10,2745.53
+181+,5,adjustment,109,10124.64
+181+,5,promotion,82,4504.31
+181+,5,spoils_returns,60,14618.02

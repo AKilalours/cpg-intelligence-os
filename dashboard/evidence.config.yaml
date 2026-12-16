@@ -1,0 +1,8 @@
+deployment:
+  basePath: /cpg-intelligence-os/analytics
+
+plugins:
+  components:
+    "@evidence-dev/core-components": {}
+  datasources:
+    "@evidence-dev/csv": {}

@@ -15,6 +15,10 @@ sources:
       - name: investigation_case
       - name: audit_event
       - name: world_clock
+      - name: sales_observation
+        description: Real M5 unit sales and shelf prices, one row per item, store and Walmart week.
+      - name: product
+      - name: store
   - name: eval
     schema: eval
     description: Published scored reports only. The verified-label tables in this schema are not granted.

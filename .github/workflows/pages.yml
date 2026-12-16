@@ -5,7 +5,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", "public-snapshot/**", "scripts/build_public.sh", ".github/workflows/pages.yml"]
+    paths: ["web/**", "public-snapshot/**", "dashboard/**", "scripts/build_public.sh", "scripts/build_dashboard.sh", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,10 @@ jobs:
         env:
           NEXT_PUBLIC_CPGOS_LIVE_API: ${{ vars.CPGOS_LIVE_API_URL }}
         run: bash scripts/build_public.sh public-snapshot /${{ github.event.repository.name }}
+      # The analyst dashboard at /analytics. A failure here leaves the app's deploy untouched.
+      - name: Build the analyst dashboard
+        continue-on-error: true
+        run: bash scripts/build_dashboard.sh .public-build/out/analytics
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
         with:

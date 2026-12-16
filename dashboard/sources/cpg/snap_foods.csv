@@ -1,0 +1,10 @@
+state,snap_band,weeks,avg_weekly_revenue
+CA,0 SNAP days,25,200975.2
+CA,1 to 3 SNAP days,8,208601.67
+CA,4 or more SNAP days,19,212755.28
+TX,0 SNAP days,16,118843.19
+TX,1 to 3 SNAP days,17,124804.41
+TX,4 or more SNAP days,19,133448.91
+WI,0 SNAP days,18,129360.17
+WI,1 to 3 SNAP days,15,148697.24
+WI,4 or more SNAP days,19,166784.19

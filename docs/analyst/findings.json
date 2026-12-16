@@ -1,0 +1,23 @@
+{
+  "as_of": "2016-05-22",
+  "claims": 314,
+  "claimed": 38354.6,
+  "window_closed_claims": 251,
+  "window_closed_claimed": 29246.97,
+  "window_closed_recoverable": 2795.69,
+  "queue_claims": 23,
+  "queue_recoverable": 1511.97,
+  "queue_due_within_21_days": 2,
+  "over_apply_invoices": 7,
+  "over_apply_amount": 14367.6,
+  "collected_share": 0.8298,
+  "wi_foods_snap_high": 166784.19,
+  "wi_foods_snap_none": 129360.17,
+  "wi_foods_snap_lift": 0.2893,
+  "ca_foods_snap_lift": 0.0586,
+  "tx_foods_snap_lift": 0.1229,
+  "backtest_weeks": 468,
+  "error_prior_4wk_avg": 0.0535,
+  "error_same_week_last_year": 0.1397,
+  "wi_foods_error_prior_4wk_avg": 0.1182
+}
