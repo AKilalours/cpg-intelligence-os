@@ -35,7 +35,7 @@ jobs:
       - name: Build the analyst dashboard
         continue-on-error: true
         run: bash scripts/build_dashboard.sh .public-build/out/analytics
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: .public-build/out
