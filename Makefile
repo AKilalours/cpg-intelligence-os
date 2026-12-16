@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build live-api live-samples live-lock live-seed live-check dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop evals-setup evals-lock judge-dataset judge-dev judge-score
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -272,6 +272,22 @@ public-snapshot-check: $(PY)  ## Write nothing; fail if any recorded public answ
 
 public-build:  ## Build the public read-only copy locally into .public-build/out (as GitHub Pages will)
 	bash scripts/build_public.sh public-snapshot /cpg-intelligence-os
+
+live-api: $(PY)  ## Run the live upload-to-match API on port 8200 against your local database (docs/decisions.md 145)
+	CPGOS_LIVE_ORIGINS=http://localhost:3100 $(VENV)/bin/uvicorn cpgos.api.live:app --port 8200
+
+live-samples: $(PY)  ## Rebuild cpgos/live_samples.json (sample invoices and their simulated payments) from public-snapshot/
+	$(PY) scripts/live.py samples
+
+live-lock:  ## Re-resolve deploy/live/requirements.lock (the live API image) within requirements.lock (needs uv)
+	uv pip compile deploy/live/requirements.in --python-version 3.12 --python-platform x86_64-unknown-linux-gnu -q --custom-compile-command "make live-lock" -o deploy/live/requirements.lock
+
+live-seed: $(PY)  ## Set up the hosted database: LIVE_DATABASE_URL='postgresql://...' make live-seed
+	@test -n "$$LIVE_DATABASE_URL" || { echo "Set LIVE_DATABASE_URL to the hosted database's connection string"; exit 1; }
+	$(PY) scripts/live.py seed --to "$$LIVE_DATABASE_URL"
+
+live-check: $(PY)  ## Send every sample to a running live API and print what it read and matched: LIVE_API_URL=https://... make live-check
+	$(PY) scripts/live.py check --api "$${LIVE_API_URL:-http://localhost:8200}"
 
 demo-snapshot: $(PY)  ## Package the public demo's data into local_runs/demo/ (refuses non-shareable datasets; uploads nothing)
 	$(PY) scripts/demo_snapshot.py

@@ -26,6 +26,10 @@ jobs:
         with:
           node-version: 22
       - name: Build the public copy of the app
+        # The live upload page calls the hosted live API (docs/decisions.md 145). Set the repository variable
+        # CPGOS_LIVE_API_URL to its https address; unset, the page says the live server is not connected.
+        env:
+          NEXT_PUBLIC_CPGOS_LIVE_API: ${{ vars.CPGOS_LIVE_API_URL }}
         run: bash scripts/build_public.sh public-snapshot /${{ github.event.repository.name }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5

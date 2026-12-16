@@ -1,0 +1,9 @@
+# What the live API imports, nothing else. Versions come from requirements.lock (the -c line), so the hosted
+# server runs exactly what CI tests. Regenerate with: make live-lock
+-c ../../requirements.lock
+fastapi
+uvicorn
+psycopg[binary]
+pydantic
+pillow
+numpy

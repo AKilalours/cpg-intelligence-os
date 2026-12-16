@@ -7,6 +7,7 @@ import { WorkspaceChip } from "@/components/Journey";
 const SECTIONS = [
   { href: "/", label: "Today" },
   { href: "/documents", label: "Documents" },
+  { href: "/try", label: "Upload & match" },
   { href: "/finance", label: "Cash & deductions" },
   { href: "/planning", label: "Planning" },
   { href: "/promotions", label: "Promotions" },

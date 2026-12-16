@@ -1,0 +1,119 @@
+{
+  "about": "Simulated remittance for the live demo. Built by scripts/live.py samples; do not edit.",
+  "payer": "One simulated payer",
+  "pay_after_days": 30,
+  "samples": [
+    {
+      "key": "sample-1327",
+      "document_id": 1327,
+      "image": "snap/img/1327.jpg",
+      "image_sha256": "77067c3eddfd3650e4cba98f03904b001be287655cda45aa7649a324dc95bbce",
+      "scenario": "exact",
+      "title": "Reference and amount both match",
+      "accepted": {
+        "invoice_number": "INV75787999",
+        "invoice_date": "2002-04-24",
+        "total": "1280.78",
+        "currency": "USD"
+      },
+      "payment": {
+        "date": "2002-05-24",
+        "gross": "1280.78",
+        "reference": "INV75787999"
+      }
+    },
+    {
+      "key": "sample-2239",
+      "document_id": 2239,
+      "image": "snap/img/2239.jpg",
+      "image_sha256": "77c925be6b1b338c3675db3429b02a0fd8209bef5f7bc0788087d96628200526",
+      "scenario": "typo",
+      "title": "Reference has a typo, amount matches",
+      "accepted": {
+        "invoice_number": "INV94474524",
+        "invoice_date": "2009-02-13",
+        "total": "487.66",
+        "currency": "USD"
+      },
+      "payment": {
+        "date": "2009-03-15",
+        "gross": "487.66",
+        "reference": "INV94474542"
+      }
+    },
+    {
+      "key": "sample-6286",
+      "document_id": 6286,
+      "image": "snap/img/6286.jpg",
+      "image_sha256": "c526f375accebb0687a80b660af21a521c077f57f164ef577ab6ac288a5a951c",
+      "scenario": "no_reference",
+      "title": "No reference, amount is unique",
+      "accepted": {
+        "invoice_number": "INV81063156",
+        "invoice_date": "1999-10-05",
+        "total": "816.85",
+        "currency": "USD"
+      },
+      "payment": {
+        "date": "1999-11-04",
+        "gross": "816.85",
+        "reference": null
+      }
+    },
+    {
+      "key": "sample-9707",
+      "document_id": 9707,
+      "image": "snap/img/9707.jpg",
+      "image_sha256": "3ae9808ed3e4fd748486cbdac042435da7d83f87fb7f9a52905f01ce2d2fd15f",
+      "scenario": "deduction",
+      "title": "Paid less, deduction explained on the line",
+      "accepted": {
+        "invoice_number": "INV70571812",
+        "invoice_date": "1999-05-24",
+        "total": "339.67",
+        "currency": "USD"
+      },
+      "payment": {
+        "date": "1999-06-23",
+        "gross": "339.67",
+        "deduction": "25.00",
+        "reference": "INV70571812",
+        "code": "Promotional allowance"
+      }
+    },
+    {
+      "key": "sample-1817",
+      "document_id": 1817,
+      "image": "snap/img/1817.jpg",
+      "image_sha256": "5d24120272d5f06aaa80b8cd0729ac03e490c63846398c05d62d07cb52a252e1",
+      "scenario": "short_pay",
+      "title": "Paid less, no explanation",
+      "accepted": {
+        "invoice_number": "INV38857190",
+        "invoice_date": "2005-10-13",
+        "total": "536.08",
+        "currency": "USD"
+      },
+      "payment": {
+        "date": "2005-11-12",
+        "gross": "486.08",
+        "reference": "INV38857190"
+      }
+    },
+    {
+      "key": "sample-1832",
+      "document_id": 1832,
+      "image": "snap/img/1832.jpg",
+      "image_sha256": "08e8e8b42cc3f7a7d97e94d12f6bcbc28c2cce0bb597e8316dd2fc3a8cc0eb47",
+      "scenario": "no_payment",
+      "title": "No payment has arrived",
+      "accepted": {
+        "invoice_number": "INV23246811",
+        "invoice_date": "2020-07-30",
+        "total": "694.71",
+        "currency": "USD"
+      },
+      "payment": null
+    }
+  ]
+}
