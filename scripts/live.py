@@ -132,11 +132,18 @@ def cmd_seed(args) -> int:
 def cmd_check(args) -> int:
     import httpx
 
+    from cpgos import live
+
     data = build_samples()
     base = args.api.rstrip("/")
     with httpx.Client(timeout=180) as c:
-        print(json.dumps(c.get(f"{base}/live/status").json()))
+        status = c.get(f"{base}/live/status").json()
+        print(json.dumps(status))
         bad = 0
+        problem = live.ocr_problem(status["ocr"])
+        if problem:
+            print(f"STOP: the server's {problem}. Redeploy it from deploy/live/Dockerfile.")
+            bad += 1
         for s in data["samples"]:
             body = (SNAP / "img" / f"{s['document_id']}.jpg").read_bytes()
             r = c.post(f"{base}/live/invoices", content=body, headers={"Content-Type": "image/jpeg"})
@@ -154,6 +161,9 @@ def cmd_check(args) -> int:
                   f"{m['status']}" + (f" ({top['decision']} {top['confidence']:.2f})" if top else ""))
             if not same:
                 print("   read:", {k: vals.get(k) for k in s["accepted"]}, "accepted:", s["accepted"])
+                bad += 1
+    print(f"STOP: {bad} problem(s) above." if bad else
+          f"DONE: all {len(data['samples'])} samples read as accepted on the measured OCR.")
     return 1 if bad else 0
 
 

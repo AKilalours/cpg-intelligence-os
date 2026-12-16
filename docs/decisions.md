@@ -2699,6 +2699,15 @@ of Tesseract each on the build machine, so expect several seconds per read there
 version (Debian's) can differ from a Mac's, and the version is recorded on every read. Client addresses come from
 the last X-Forwarded-For entry (`CPGOS_LIVE_PROXY_HOPS`, default 1).
 
+**Fix, 2026-12-16: the server read with another Tesseract.** The first deploy used Debian bookworm, whose
+Tesseract is 5.3.0. Every measured number and every sample's accepted value comes from 5.5 (5.5.4 on the Mac
+that runs the evaluations). On the live server one of six samples (9707) lost its invoice number, so it stopped
+at "needs a value"; the same page on 5.5.4 reads INV70571812. The code, image and models were identical, so the
+OCR release was the only difference, and nothing checked it: `make live-check` printed DIFFERENT and still
+exited 0. Now the image is Debian trixie (Tesseract 5.5), the build stops unless Tesseract is on
+`live.OCR_SERIES`, `/live/status` reports `ocr_problem`, and live-check fails on a different OCR series or any
+sample read differently. tests/test_live.py fails on the old Dockerfile and the old check.
+
 ## 146. Analyst SQL over the ledger and real sales (2026-12-15)
 
 **Why.** The questions a brand's finance team asks every week: which claims can still be disputed and in what

@@ -20,6 +20,7 @@ import hashlib
 import hmac
 import io
 import json
+import re
 import secrets
 import time
 from dataclasses import dataclass
@@ -36,6 +37,11 @@ from cpgos.documents import normalize as nz
 from cpgos.finance import cashapp
 
 FLOW_VERSION = "live-1.0.0"
+# The Tesseract series that the measured tier-1 numbers and the samples' accepted values were read with.
+# OCR output changes between Tesseract releases, so a server on another series is not the system that was
+# measured: on 5.3.0 one sample's invoice number was not read at all (decision 145, fix of 2026-12-16).
+# deploy/live/Dockerfile refuses to build unless its Tesseract is on this series.
+OCR_SERIES = "5.5"
 ROLE = "cpgos_live"
 SAMPLES_PATH = Path(__file__).resolve().parent / "live_samples.json"
 
@@ -123,6 +129,23 @@ def read_invoice(img: Image.Image, model: rules.RulesModel, router: layout.Route
         key, dist, _ = router.route(img)
     words = ocr.run_tesseract(img, timeout=timeout)
     return Reading(rules.extract(model, key, words), key, dist, round(time.monotonic() - t0, 2))
+
+
+def ocr_series(version: str) -> str:
+    """'5.5.4', 'v5.5.0' or an engine id like 'tesseract-5.3.0-psm3-x2' -> '5.5' / '5.3'."""
+    m = re.search(r"(\d+)\.(\d+)\.\d+", version)
+    if not m:
+        raise ValueError(f"no Tesseract version in {version!r}")
+    return f"{m.group(1)}.{m.group(2)}"
+
+
+def ocr_problem(version: str) -> str | None:
+    """None when this Tesseract is the series the numbers were measured with, else what is wrong."""
+    got = ocr_series(version)
+    if got == OCR_SERIES:
+        return None
+    return (f"Tesseract {got} reads differently from {OCR_SERIES}, the version the measured numbers and the "
+            f"sample answers come from")
 
 
 def extractor_version(rules_model_id: int, layout_model_id: int | None) -> str:
