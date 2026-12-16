@@ -244,7 +244,9 @@ def status(request: Request) -> dict:
     with tx(read_only=True) as conn:
         rid, _, lid, _ = live.load_models(conn)
         uploads = conn.execute("SELECT count(*) FROM live.upload").fetchone()[0]
-    return {"flow": live.FLOW_VERSION, "engine_version": cashapp.ENGINE_VERSION, "ocr": ocr.engine_id(),
+    engine = ocr.engine_id()
+    return {"flow": live.FLOW_VERSION, "engine_version": cashapp.ENGINE_VERSION, "ocr": engine,
+            "ocr_expected": live.OCR_SERIES, "ocr_problem": live.ocr_problem(engine),
             "rules_model_id": rid, "layout_model_id": lid, "saved_results": uploads,
             "limits": {"max_bytes": live.MAX_BYTES, "uploads_per_10_min": LIMITS["upload"][0],
                        "kept_days": 7}}

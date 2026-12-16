@@ -161,10 +161,15 @@ def test_a_typed_value_wins_and_amount_due_stands_in_for_a_missing_total():
     assert inv["missing"] == []
 
 
-def test_samples_file_is_reproducible_from_the_snapshot():
+def live_script():
     spec = importlib.util.spec_from_file_location("live_script", ROOT / "scripts" / "live.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def test_samples_file_is_reproducible_from_the_snapshot():
+    mod = live_script()
     assert mod.render(mod.build_samples()) == live.SAMPLES_PATH.read_text()
     for s in live.samples()["samples"]:
         assert (ROOT / "public-snapshot" / s["image"]).is_file()
@@ -410,3 +415,76 @@ def test_the_main_api_still_has_no_live_routes():
 def test_samples_json_lists_what_the_page_needs():
     data = json.loads(live.SAMPLES_PATH.read_text())
     assert {s["scenario"] for s in data["samples"]} == set(EXPECTED)
+
+
+# ---------------------------------------------------------------- the OCR the numbers were measured with
+# The first live server ran Debian bookworm's Tesseract 5.3.0 while every number and sample answer came from
+# 5.5. One sample's invoice number was not read, and make live-check still exited 0. These tests fail on that.
+
+DEBIAN_TESSERACT = {"bookworm": "5.3", "trixie": "5.5"}     # Tesseract series each Debian release ships
+
+
+@pytest.mark.parametrize("version,series", [("5.5.4", "5.5"), ("v5.5.0", "5.5"), ("tesseract-5.3.0-psm3-x2", "5.3")])
+def test_ocr_series_is_read_from_a_version_or_an_engine_id(version, series):
+    assert live.ocr_series(version) == series
+
+
+def test_only_the_measured_ocr_series_passes():
+    assert live.ocr_problem("tesseract-5.5.4-psm3-x2") is None
+    assert "5.3" in live.ocr_problem("tesseract-5.3.0-psm3-x2")
+
+
+def test_the_server_image_installs_the_measured_ocr_and_refuses_any_other():
+    text = (ROOT / "deploy" / "live" / "Dockerfile").read_text()
+    base = next(line for line in text.splitlines() if line.startswith("FROM "))
+    release = base.rsplit("-", 1)[-1]
+    assert DEBIAN_TESSERACT.get(release) == live.OCR_SERIES, f"{base} ships Tesseract {DEBIAN_TESSERACT.get(release)}"
+    assert "live.ocr_problem(" in text and "sys.exit(" in text      # the build stops on another series
+
+
+class FakeServer:
+    """Answers like the live API: a status line, then one read per uploaded sample."""
+
+    def __init__(self, engine: str, misread: str | None = None):
+        self.engine, self.misread = engine, misread
+        self.samples = {s["image_sha256"]: s for s in live.samples()["samples"]}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def get(self, url):
+        return Reply(200, {"ocr": self.engine})
+
+    def post(self, url, content, headers):
+        import hashlib
+        s = self.samples[hashlib.sha256(content).hexdigest()]
+        values = dict(s["accepted"])
+        if s["key"] == self.misread:
+            values["invoice_number"] = None
+        return Reply(201, {"fields": [{"field": k, "value": v} for k, v in values.items()],
+                           "read": {"seconds": 0.1}, "layout": {"known": False},
+                           "match": {"status": "matched", "payments": []}})
+
+
+class Reply:
+    def __init__(self, status_code, body):
+        self.status_code, self.body, self.text = status_code, body, json.dumps(body)
+
+    def json(self):
+        return self.body
+
+
+@pytest.mark.parametrize("engine,misread,code", [
+    ("tesseract-5.5.4-psm3-x2", None, 0),
+    ("tesseract-5.3.0-psm3-x2", None, 1),             # the wrong OCR alone fails the check
+    ("tesseract-5.5.4-psm3-x2", "sample-9707", 1),     # a sample read differently fails it too
+])
+def test_live_check_fails_on_the_wrong_ocr_or_a_different_read(monkeypatch, capsys, engine, misread, code):
+    import httpx
+    mod = live_script()
+    monkeypatch.setattr(httpx, "Client", lambda **kw: FakeServer(engine, misread))
+    assert mod.cmd_check(type("Args", (), {"api": "http://server"})()) == code
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("DONE" if code == 0 else "STOP")
