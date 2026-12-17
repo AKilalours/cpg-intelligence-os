@@ -43,6 +43,7 @@ https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454
 | ERP write-back | **0** duplicate or missing postings: 76 instructions, 19 lost answers, senders killed mid-call | a sender that just retries: **22** duplicates under the same faults (stand-in ERP, decision 147) |
 | Learning from reviewer corrections | lines sent to people **62% → 8.5%**, **0** wrong answers accepted; with 5% of people's answers wrong, **0** | one confirmation instead of two: **12** wrong accepted; generated reason text (decision 148) |
 | Bank file and email remittance | **32 of 32** payments rebuilt from a BAI2 bank file and emailed advice, in either order, same lines and matches; **10** planted faults, **0** became payments | files this code wrote plus hand-edited faults, no real bank file (decision 149) |
+| Many retailers at once | 20 retailers x 500 emailed advices at one instant: **6,702** documents per minute, 95% of documents in **398 ms** or less, **0** lost, **0** duplicates | one laptop, 20 workers, 222 re-sends mixed in; at 80 workers a re-send race returned 3 errors, the database still kept 0 duplicates (decision 150) |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
@@ -515,6 +516,33 @@ detection, and the reference format kept its prefix, because invoice and PO numb
 price false alarms come from the same real M5 weeks in every simulated ledger, so they are not independent, and the cash
 and claim streams are generated and steadier than a real customer's: production will see more. See decisions
 97 to 102.
+
+### Many retailers at once: an ingestion load test (measured, decision 150)
+
+Example: 20 simulated retailers each email 500 remittance advices and the bank sends 20 files with the matching
+10,000 credits, all arriving at the same instant, with 200 advices and 2 bank files sent twice as a mail server or
+bank would retry them. Afterwards SQL on the tables (not the loader's own answers) checks that every advice became
+exactly one payment with its lines.
+
+| Workers | Documents per minute | 95th percentile per document | Lost | Duplicates | Errors | Laptop CPU during run (mean / max) |
+|---|---|---|---|---|---|---|
+| **20 (scored run)** | **6,702** | **398 ms** | **0** | **0** | **0** | not recorded (harness 1.0.0) |
+| 20 (repeat, only for CPU) | 6,803 | 484 ms | 0 | 0 | 0 | 82% / 100%, load 10.7 / 23.5 |
+| 40 | 13,103 | 306 ms | 0 | 0 | 0 | 38% / 88%, load 4.0 / 4.4 |
+| 80 | 11,232 | 520 ms | 0 | 0 | **3** | 38% / 76%, load 9.4 / 10.9 |
+
+- **What broke first:** at 80 workers, 3 re-sent advices returned an error (`UniqueViolation`) instead of "already
+  loaded". The loader checked "is this file already here?" and then inserted it as two separate steps; when the
+  original and its re-send reached two workers within milliseconds, both checks said no and the database's unique
+  key refused the second insert. No document was lost or written twice: the constraint held. The bank-file path
+  already used a single insert-if-absent step and had no such error.
+- **Throughput stopped rising between 40 and 80 workers** (13,103 to 11,232 per minute). Postgres runs in a 2-CPU,
+  4 GB Docker VM shared with another project's containers, so 80 connections mostly queue there.
+- The slowest single document took up to 34 s at 80 workers (6 s at 20): waits for locks on the payment tables.
+- CPU is the 1-minute load average and the sum of every process's CPU over 10 cores, sampled once a second. Both
+  are smoothed averages, so for runs of 45 to 90 seconds they understate short peaks. Before each run the harness
+  waited until no other heavy job was running (at 40 workers it waited 6 minutes).
+- Run: `.venv/bin/python scripts/ingest_load.py --workers 20`; reports in `reports/ingest-load-*.json`.
 
 ## Phase 5 so far: demand forecasting (measured, real data)
 

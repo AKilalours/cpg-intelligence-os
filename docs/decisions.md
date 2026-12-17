@@ -2887,3 +2887,16 @@ The workload, the seed, the checks and the pass rule do not change (harness 1.1.
 1.0.0 run stays the scored 20-worker result and the README headline. One repeat at 20 workers on 1.1.0 is run
 only to give its CPU load; it is reported beside the first, whichever is faster, and never replaces it. Then 40
 and 80 workers run once each on 1.1.0, as the rule above says.
+
+**Result.** 20 workers (scored, harness 1.0.0): **6,702** documents per minute, 95th percentile **398 ms** per
+document, **0** lost, **0** duplicates, **0** errors; passed. Repeat at 20 on 1.1.0, for CPU only: 6,803 per minute,
+484 ms, passed, laptop CPU 82% mean. 40 workers: 13,103 per minute, 306 ms, passed (the guard waited 6 minutes for
+a quiet machine first). **80 workers: failed**: 3 errors, all `UniqueViolation` on `remittance_advice_sha256_key`,
+first at 0.9 s on `R01-00121.eml`; 0 lost and 0 duplicates by SQL, so the database's unique key held. Throughput
+fell from 13,103 to 11,232 per minute. **What broke first:** `cash_intake.load_email` checks whether an advice is
+already on file and then inserts it as two steps, so an advice and its re-send picked up by two workers at the
+same moment both pass the check and the second insert is refused with an error instead of "already loaded".
+(`load_bank_file` already inserts-if-absent in one step.) **Why throughput stopped rising:** Postgres runs in a
+2-CPU, 4 GB Docker VM shared with another project's containers. **Limits:** one laptop, simulated documents,
+Postgres in a small VM; the CPU figures are smoothed averages that understate short peaks. The fix is a separate
+change with its own labelled run.

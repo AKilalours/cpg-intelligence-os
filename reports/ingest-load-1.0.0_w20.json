@@ -1,0 +1,63 @@
+{
+ "version": "ingest-load-1.0.0",
+ "workers": 20,
+ "documents": 10000,
+ "bank_files": 20,
+ "resent_advices": 200,
+ "resent_files": 2,
+ "items_sent": 10222,
+ "wall_s": 89.5,
+ "documents_per_minute": 6702,
+ "per_document_ms": {
+  "p50": 101.1,
+  "p95": 398.4,
+  "max": 4540.1
+ },
+ "arrival_to_done_ms": {
+  "p50": 44004.1,
+  "p95": 83906.3
+ },
+ "p95_ms_by_each_1000_documents_done": [
+  39.0,
+  52.2,
+  135.2,
+  606.1,
+  1786.5,
+  306.3,
+  279.4,
+  221.6,
+  293.1,
+  434.1
+ ],
+ "bank_file_ms": {
+  "p50": 5128.4,
+  "max": 8188.4
+ },
+ "statuses": {
+  "already_loaded": 202,
+  "loaded": 20,
+  "waiting": 10000
+ },
+ "errors": 0,
+ "errors_by_kind": {},
+ "first_error": null,
+ "deadlocks": 0,
+ "checks": {
+  "advices_missing": 0,
+  "advices_not_sent_but_present": 0,
+  "advices": 10000,
+  "advices_applied": 10000,
+  "credits": 10000,
+  "credits_applied": 10000,
+  "payments": 10000,
+  "lines": 25036,
+  "lines_expected": 25036,
+  "bank_files_loaded": 20,
+  "left_waiting_or_held": 0,
+  "lost": 0,
+  "duplicates": 0,
+  "payments_short": 0,
+  "lines_short": 0
+ },
+ "passed": true
+}
