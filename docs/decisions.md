@@ -2927,3 +2927,51 @@ stay as they are.
 **0** wrong answers to re-sends; passed. 11,051 documents per minute, 95th percentile 645 ms per document; one
 bank re-send raced its original and was answered `being_loaded`. CPU 31% mean, load 8.6 mean. Throughput at 80
 is still below 40 workers' 13,103: the 2-CPU Postgres VM, not the races, is the ceiling.
+
+## 151. Live per-store features from a local stream, read "as of" a date for training (rule written 2026-12-17, before any code)
+
+**The question.** Can the same per-store numbers be served live as POS data streams in, and read back for any
+past date for training, without the training read ever seeing data that arrived later? Example: on 2016-03-16
+store 2's latest known week is the week of 2016-03-07 (known from week start + 9 days, the availability rule of
+decision 142). Live serving that day says (illustrative numbers) store 2 sold 4,120 units that week and 15,900 over its last 4 known
+weeks. A model trained later on 2016-03-16 must read exactly 4,120 and 15,900, not numbers that include the week
+of 2016-03-14, which only arrives on 2016-03-23.
+
+**The features, per store, as of day D** (integers only, so "identical" means equal, not close): the latest known
+week's start; units in that week (all items summed); units over the 4 most recent known weeks; how many of those 4
+weeks have any row; weeks known in total. "Known by D" means week start + 9 days is on or before D.
+
+**Two separate implementations.**
+- **Live (stream).** A producer publishes one event per store-item week from `retailer_pos_week` (62,400 events,
+  simulated on real M5 sales) to a single local Redpanda node (Docker, opt-in, free), keyed by store, in the order
+  the weeks become known. A consumer takes small batches and, in one transaction per batch, upserts the POS rows,
+  writes one receipt per event (a replayed event is skipped by its topic, partition and offset), and updates each
+  store's live features **incrementally** from the events (a running total per week for the store's 4 most
+  recent known weeks; for an event that re-sends a week already on file, the units it replaces), then commits its offsets. Just before a store's first event for a later day is applied,
+  the consumer copies the store's live features into a history table, stamped with the day they were valid for.
+- **Training (as of).** One SQL query over `retailer_pos_week` that recomputes the same features from scratch for
+  any (store, day), using only weeks known by that day. It never reads the live or history tables.
+
+**Pass or fail, on a copy of the database (never the original),** all POS rows deleted from the copy and then
+every one sent through the stream:
+1. **Same values at the same moment:** every history row (each store, each day it was valid for) and every
+   store's final live row equal the training read for that store and day, field for field. Expected about 1,030
+   comparisons; pass only if every one is equal.
+2. **No future data:** for 200 random (store, day) pairs (seed 151), every POS week that becomes known after that
+   day is multiplied by 1,000 inside a transaction that is then rolled back; the training read for the pair must
+   not change.
+3. The copy's POS table equals the original's, row for row.
+4. Replaying the whole topic from the start a second time changes nothing (no receipt, POS row or feature changes).
+The same four checks run in CI without a broker, on a small set of events passed straight to the consumer's
+apply step; the measured run below uses the real broker.
+
+**Measured once, after the code is frozen:** events published at a steady 1,000 a second with the consumer
+running. **Seconds behind** = from the moment an event is published to the commit of the batch that put it into
+the live features: p50, p95 and max, plus consumer events per second. No bar is set in advance; the numbers are
+reported as measured, with the laptop's CPU load and the same busy-machine guard as decision 150. If a
+correctness check fails, the live path is not shipped and the failure is reported.
+
+**Limits, stated now.** One laptop, one broker node, simulated POS data, events published in the order weeks
+become known: a week arriving after a later week for the same store is counted as "late" and reported, not
+handled. The training read is a function and a table any training job can use; the existing demand forecaster
+(trained on M5 daily sales, not this POS feed) is not rewired here.
