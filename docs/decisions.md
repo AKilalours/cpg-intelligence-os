@@ -2872,3 +2872,18 @@ each at **40 and then 80 workers** on a fresh database, stopping at the first le
 error appears; that level, its first error and its cause are the answer. If nothing fails up to 80 (Postgres here
 allows 100 connections), the answer is the first limit seen: where throughput stopped rising, and why. Every run
 is reported, including failures; a fix, if one is made, is a separate labelled run, not a replacement.
+
+**Addendum (written 2026-12-17, after the first 20-worker run and before any other run).** The first run at 20
+workers (`reports/ingest-load-1.0.0_w20.json`, harness 1.0.0) passed every check. It did not record how busy the
+laptop was, so two things are added before anything else is measured:
+- **Busy-machine guard.** Before a timed run starts, the harness waits until no heavy job is running: no SafetyEval
+  replay (`run_live_provider_eval`), no local model runner using CPU, no other process above 50% CPU, and the
+  1-minute load average below 4 on this 10-core laptop. What it waited for, and for how long, is written into
+  the report.
+- **CPU load recorded.** Once a second during the run: the 1-minute load average and total CPU use of the laptop,
+  reported as mean and maximum. The report also lists the Docker VM size (Postgres runs in a 2-CPU, 4 GB VM) and
+  the other containers running in it, since they share that VM.
+The workload, the seed, the checks and the pass rule do not change (harness 1.1.0 only adds the recording). The
+1.0.0 run stays the scored 20-worker result and the README headline. One repeat at 20 workers on 1.1.0 is run
+only to give its CPU load; it is reported beside the first, whichever is faster, and never replaces it. Then 40
+and 80 workers run once each on 1.1.0, as the rule above says.
