@@ -2903,3 +2903,10 @@ still running. Wrong label, no data harm (20 bank files loaded once). **Why thro
 2-CPU, 4 GB Docker VM shared with another project's containers. **Limits:** one laptop, simulated documents,
 Postgres in a small VM; the CPU figures are smoothed averages that understate short peaks. The fix is a separate
 change with its own labelled run.
+
+**Fix run (rule written 2026-12-17, before running it).** `load_email` now inserts an advice only if its SHA-256 is
+not already on file, in one step, and answers "already loaded" when it is (a test reproduces the 80-worker race with
+two connections and failed with `UniqueViolation` before the fix). The 80-worker level then runs **once** more on
+harness 1.1.0, same workload and seed, labelled `fix` (`reports/ingest-load-1.1.0_w80_fix.json`). The failed
+80-worker run stays in the record beside it. The pass rule is unchanged: 0 lost, 0 duplicates, 0 errors. If it
+passes, 80 workers is reported as passing after the fix, and the answer to "what broke first" stays the race.

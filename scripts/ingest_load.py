@@ -217,6 +217,7 @@ def run(workers: int, quiet: dict | None = None) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, required=True)
+    ap.add_argument("--label", default="", help="a separate labelled run, e.g. fix (decision 150); never replaces a report")
     ap.add_argument("--smoke", action="store_true", help="2 retailers x 20 documents, no report (development only)")
     a = ap.parse_args()
     if a.smoke:
@@ -224,11 +225,11 @@ def main() -> int:
         RETAILERS, PER_RETAILER, RESENT_ADVICES, RESENT_FILES = 2, 20, 3, 1
         print(json.dumps(run(a.workers), indent=1, default=str))
         return 0
-    path = ROOT / "reports" / f"{VERSION}_w{a.workers}.json"
+    path = ROOT / "reports" / f"{VERSION}_w{a.workers}{'_' + a.label if a.label else ''}.json"
     if path.exists():
         print(f"already measured ({path.relative_to(ROOT)}); measured once per level")
         return 1
-    out = run(a.workers, bench.wait_until_quiet())
+    out = run(a.workers, bench.wait_until_quiet()) | ({"label": a.label} if a.label else {})
     path.write_text(json.dumps(out, indent=1, default=str))
     print(json.dumps({k: v for k, v in out.items() if k != "first_error"} | {"first_error": out["first_error"]},
                      indent=1, default=str))

@@ -144,3 +144,49 @@ def test_every_planted_fault_is_held_and_none_becomes_a_payment(world):
     held_cash = dict(conn.execute("SELECT payment_reference, hold_reason FROM bank_credit WHERE status = 'held'"))
     assert "is not on file" in held_cash[unknown["payment_reference"]]
     assert len(ci.waiting(conn)["held"]) >= len(planted) + 1
+
+
+def test_a_resent_advice_arriving_at_the_same_moment_is_already_loaded_not_an_error(db_url):
+    """Decision 150, 80 workers: an advice and its re-send reached two workers at once; both passed the
+    "already on file?" check and the second insert failed with UniqueViolation. It must say already_loaded."""
+    import threading
+    import time
+
+    import psycopg
+
+    with psycopg.connect(db_url, autocommit=True) as setup:
+        setup.execute("INSERT INTO trading_partner (name, partner_type) VALUES ('Retailer 01', 'retailer')")
+        ci.register_sender_domain(setup, "Retailer 01", "retailer01.example")
+    raw = ea.write("remittance@retailer01.example", "R01-00121",
+                   [{"ref": "INV-0100121", "code": None, "gross": Decimal("10.00"), "deduction": Decimal("0"),
+                     "net": Decimal("10.00")}])
+    first = psycopg.connect(db_url)                       # loads it, but has not committed yet
+    second = psycopg.connect(db_url, autocommit=True)     # the re-send, a moment later
+    watch = psycopg.connect(db_url, autocommit=True)
+    try:
+        assert ci.load_email(first, raw, "R01-00121.eml")["status"] == "waiting"
+        out: dict = {}
+
+        def resend():
+            try:
+                out["result"] = ci.load_email(second, raw, "R01-00121-again.eml")
+            except Exception as e:  # what the 80-worker run saw
+                out["error"] = e
+
+        t = threading.Thread(target=resend)
+        t.start()
+        for _ in range(100):                              # until the re-send waits on the first one's insert
+            if watch.execute("""SELECT count(*) FROM pg_stat_activity
+                                WHERE datname = current_database() AND wait_event_type = 'Lock'""").fetchone()[0]:
+                break
+            time.sleep(0.05)
+        else:
+            pytest.fail("the re-send never reached the insert")
+        first.commit()
+        t.join(10)
+        assert "error" not in out, out.get("error")
+        assert out["result"]["status"] == "already_loaded"
+        assert watch.execute("SELECT count(*) FROM remittance_advice").fetchone()[0] == 1
+    finally:
+        for c in (first, second, watch):
+            c.close()

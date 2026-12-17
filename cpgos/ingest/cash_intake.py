@@ -101,11 +101,16 @@ def load_email(conn: psycopg.Connection, raw: bytes, file_name: str) -> dict:
         holds.append(f"sender domain {a.domain!r} is not on file for any trading partner")
     lines = [{k: (str(v) if isinstance(v, Decimal) else v) for k, v in x.items()} for x in a.lines]
     with conn.transaction():
-        conn.execute("""INSERT INTO remittance_advice (sha256, file_name, sender, partner_id, payment_reference,
-                            stated_total, lines, status, hold_reasons)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                     (sha, file_name, a.sender, pid, a.payment_reference, a.total, Jsonb(lines),
-                      "held" if holds else "waiting", Jsonb(holds)))
+        # Insert-if-absent in one step: the check above is only a shortcut. A re-send that arrives at the same
+        # moment passes it too, and must then come back already_loaded, not as an error (decision 150, 80 workers).
+        new = conn.execute("""INSERT INTO remittance_advice (sha256, file_name, sender, partner_id, payment_reference,
+                                  stated_total, lines, status, hold_reasons)
+                              VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                              ON CONFLICT (sha256) DO NOTHING RETURNING remittance_advice_id""",
+                           (sha, file_name, a.sender, pid, a.payment_reference, a.total, Jsonb(lines),
+                            "held" if holds else "waiting", Jsonb(holds))).fetchone()
+    if new is None:
+        return {"status": "already_loaded"}
     return {"status": "held" if holds else "waiting", "reasons": holds, **pair(conn)}
 
 
