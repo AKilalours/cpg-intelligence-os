@@ -32,7 +32,7 @@ with the uncertainty shown. Where a model lost, it was not shipped, and the page
 | Matches a messy retailer/distributor name to its canonical record | **100%** precision, **64.6%** auto-matched, rest sent to a person | Exact match: 0% auto-matched; embeddings: same accuracy, more review load |
 | Matches a messy product code to its canonical SKU | **98.8%** precision, **53.8%** auto-matched | Exact match: confidently wrong on 3 of 3 it accepted (digit collisions) |
 
-**Load:** 20 retailers x 500 emailed advices arriving at one instant on a laptop: 6,702 documents per minute, 95th percentile 398 ms per document, 0 lost, 0 duplicates. First to break: at 80 workers a check-then-insert race on re-sent advices returned 3 errors (the unique key kept 0 duplicates) and 2 re-sent bank files were mislabelled "previously rejected"; throughput peaked at 40 workers (13,103 per minute). Decision 150.
+**Load:** 20 retailers x 500 emailed advices arriving at one instant on a laptop: 6,702 documents per minute, 95th percentile 398 ms per document, 0 lost, 0 duplicates. First to break: at 80 workers a check-then-insert race on re-sent advices returned 3 errors (the unique key kept 0 duplicates) and 2 re-sent bank files were mislabelled "previously rejected"; both fixed, each with a test, and 80 workers then passed with 0 errors and 0 wrong answers; throughput peaked at 40 workers (13,103 per minute). Decision 150.
 
 **Four honest negatives, kept on purpose:**
 - Predicting promotion lift: on 167 real price cuts the ML model's error (1.035) was worse than assuming no lift

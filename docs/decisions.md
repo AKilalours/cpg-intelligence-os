@@ -2922,3 +2922,8 @@ pass checks counted errors but not answers, harness **1.2.0** adds one check, **
 one of the 202 re-sent items must be answered `already_loaded` or `being_loaded`, and no first copy may be. Pass
 = 0 lost, 0 duplicates, 0 errors, 0 wrong answers. 80 workers runs **once** on 1.2.0, labelled `fix`; earlier runs
 stay as they are.
+
+**Second fix run result (harness 1.2.0, labelled `fix`).** 80 workers: **0** errors, **0** lost, **0** duplicates,
+**0** wrong answers to re-sends; passed. 11,051 documents per minute, 95th percentile 645 ms per document; one
+bank re-send raced its original and was answered `being_loaded`. CPU 31% mean, load 8.6 mean. Throughput at 80
+is still below 40 workers' 13,103: the 2-CPU Postgres VM, not the races, is the ceiling.
