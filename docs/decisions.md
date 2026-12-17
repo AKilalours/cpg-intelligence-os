@@ -3025,3 +3025,75 @@ affected).
 `cpgos-live`, Settings, Deploy Hook, copy; then GitHub, Settings, Secrets and variables, Actions, new repository
 secret `RENDER_DEPLOY_HOOK_URL`. Until then, Render dashboard, `cpgos-live`, Manual Deploy, "Deploy latest commit"
 redeploys once.
+
+## 153. On-demand features from three sources in one call, the same "as of" any past moment (rule written 2026-12-17, before any code or measurement)
+
+**The question.** When the forecaster or the cash matcher needs features at prediction time, can one call collect
+them from three places: the warehouse (Postgres history), the live stream features of decision 151, and one free
+public API (US public holidays, Nager.Date, no key)? Can training read exactly the same values "as of" any past
+moment? Does the API feature make the forecast better? Example: on 2016-03-16 the forecaster asks for store CA_1.
+One call returns the warehouse's latest known week for CA_1 (week of 2016-03-05, its units, its 4-week units, the
+same week a year earlier), the live POS numbers for CA_1 from the stream, and the public holidays in California
+for each of the next 8 weeks. A training job that later asks for CA_1 "as of 2016-03-16" must get the same numbers.
+
+**One call, two views.** `fetch(view, id, at)` with view `forecast` (per store) or `cashapp` (per trading partner):
+- **Warehouse.** Forecast: from the weekly M5 sales in `sales_observation`, a week (Saturday start) is known from
+  its start + 9 days, the same availability rule as decision 142: latest known week, its units, the 4 known
+  weeks ending there, the week 52 weeks earlier. Cash: payments dated in the 90 days up to the day (count, amount)
+  and invoices dated in those 90 days (count, amount).
+- **Live stream.** Serving reads `store_feature_live` (decision 151); training reads `training_features`, the
+  separate recomputation. Cash: summed over the partner's stores.
+- **API.** Public holidays per year, kept in memory for 24 hours (the TTL); every payload fetched is also saved in
+  Postgres with its fetch time. Forecast: for each of the next 8 Monday-to-Sunday weeks, public holidays in the
+  store's state (type Public, nationwide or listed for the state, on the date the API gives, which is the observed
+  date). Cash: bank holidays in the 7 days before and after the day, and the next bank business day.
+- The API lookup runs alongside the Postgres reads. The call waits at most **250 ms** for the API. If the API is
+  slow or down, it returns the last saved value, marked `stale` with its age, and the refresh keeps running in the
+  background and saves when it lands; while one refresh for a year is in flight, later calls do not wait for it.
+  If nothing was ever saved, the API fields are empty and marked `missing`. An API failure never raises and never
+  blocks the prediction.
+
+**Training "as of" a moment.** Same warehouse query. Live: the decision 151 recomputation. API: the latest payload
+fetched at or before the moment. For a moment before the first fetch (all of 2011 to 2016) the earliest payload
+is used and the row is marked `backfilled`: safe for public holidays, which are set years ahead, and stated as a
+limit (the API serves today's rules, not a vintage; no federal holiday was added between 1983 and 2021). The
+clock is injected, so a replay stamps fetches with replay time.
+
+**Pass or fail, in CI, without network (a fake API) and without a broker:**
+1. Small world streamed day by day (as in decision 151); every day, for every store and partner, the served values
+   equal the training read for that moment, field for field (stale, missing and timing fields excluded). Days are
+   included where the fake API is down (served stale) and where a later fetch changed the payload.
+2. A payload fetched after a moment does not change the training read for that moment.
+3. API sleeping 5 s, or refusing connections: the call returns, marked stale, with the last saved values, in
+   under 250 ms plus the Postgres time.
+4. No future warehouse data: every week known after the day is multiplied by 1,000 inside a transaction that is
+   rolled back; the training read does not change.
+
+**Latency, measured once after the code is frozen,** on a copy of the database with all 62,400 POS events applied:
+p50, p95 and max of the full call, for (a) normal use, cache warm, 2,000 calls, half per view, random stores,
+partners and days (seed 153); (b) API slow (a local server that answers after 5 s), cache expired, 500 calls;
+(c) API down (connection refused), cache expired, 500 calls; (d) cold, real API, empty cache: one call per view.
+No bar for (a) and (d); reported as measured with CPU load and the busy-machine guard (`cpgos.bench`).
+(b) and (c) pass only if every call returns stale values and p95 stays under 250 ms + 100 ms.
+
+**Does the API feature improve the forecast (scored once).** Candidate `gbm-1.3.0` = `gbm-1.2.0` plus three
+features per series and target week, for the series' state: public holidays that week, the week before and the
+week after. Same parameters, seed, rounds and training rows. Baseline: `gbm-1.2.0`, retrained in the same run.
+- **Primary, held-out:** the test weeks 2016-03-28 to 2016-05-22, 30,490 series, WRMSSE with the paired bootstrap
+  (2,000 resamples, seed 0). **Stated now:** by this API there is no public holiday in CA, TX or WI in those weeks
+  or the week on either side (seen in the 2016 holiday list while planning; no sales were looked at). So the
+  primary score can only show whether the feature costs or helps on ordinary weeks, not on holiday weeks.
+- **Secondary:** the 4 earlier rolling origins (2015-08-17, 2015-10-12, 2015-12-07, 2016-02-01, 8 weeks each), each
+  scored once: WRMSSE per origin, and on holiday weeks only (series-weeks whose week has a public holiday in the
+  state) the dollar-weighted scaled absolute error (absolute error over the series' mean absolute week-to-week
+  change), pooled over the 4 origins, paired bootstrap. `gbm-1.2.0` was designed on these origins (decision 103),
+  which favours the baseline. The M5 calendar already gives `gbm-1.2.0` event days, national holidays included;
+  the API adds state scope and observed dates. Expect little.
+- **The answer is "yes, it improves" only if** the primary interval includes zero or lies below it AND the pooled
+  holiday-week interval lies below zero. Only then does `gbm-1.3.0` ship; otherwise `gbm-1.2.0` stays and the
+  result is reported as it is.
+
+**Stated now.** The cash matcher receives the features as context on each match (the reviewer sees them); its
+decisions do not read them and no accuracy claim is made for it. The forecaster's own history features still come
+from its weekly arrays; the live POS numbers are served with the call but no model reads them (they are simulated
+on the same M5 sales). One laptop, one serving process (the in-memory cache is per process), the shared Docker VM.
