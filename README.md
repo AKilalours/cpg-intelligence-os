@@ -534,8 +534,9 @@ exactly one payment with its lines.
 - **What broke first:** at 80 workers, 3 re-sent advices returned an error (`UniqueViolation`) instead of "already
   loaded". The loader checked "is this file already here?" and then inserted it as two separate steps; when the
   original and its re-send reached two workers within milliseconds, both checks said no and the database's unique
-  key refused the second insert. No document was lost or written twice: the constraint held. The bank-file path
-  already used a single insert-if-absent step and had no such error.
+  key refused the second insert. No document was lost or written twice: the constraint held. A second, quieter
+  race in the same run: 2 re-sent bank files that arrived while the original was still loading were answered
+  "previously rejected" instead of "already loaded" (wrong label, no data harm; the 20 and 40 worker runs had none).
 - **Throughput stopped rising between 40 and 80 workers** (13,103 to 11,232 per minute). Postgres runs in a 2-CPU,
   4 GB Docker VM shared with another project's containers, so 80 connections mostly queue there.
 - The slowest single document took up to 34 s at 80 workers (6 s at 20): waits for locks on the payment tables.

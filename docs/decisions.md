@@ -2896,7 +2896,10 @@ first at 0.9 s on `R01-00121.eml`; 0 lost and 0 duplicates by SQL, so the databa
 fell from 13,103 to 11,232 per minute. **What broke first:** `cash_intake.load_email` checks whether an advice is
 already on file and then inserts it as two steps, so an advice and its re-send picked up by two workers at the
 same moment both pass the check and the second insert is refused with an error instead of "already loaded".
-(`load_bank_file` already inserts-if-absent in one step.) **Why throughput stopped rising:** Postgres runs in a
+A second race, found in the statuses after the run (the pass checks count errors, not labels): 2 re-sent bank
+files that arrived while their original was still loading were answered `previously_rejected` instead of
+`already_loaded`, because `load_bank_file` calls any earlier run that has not succeeded "rejected", including one
+still running. Wrong label, no data harm (20 bank files loaded once). **Why throughput stopped rising:** Postgres runs in a
 2-CPU, 4 GB Docker VM shared with another project's containers. **Limits:** one laptop, simulated documents,
 Postgres in a small VM; the CPU figures are smoothed averages that understate short peaks. The fix is a separate
 change with its own labelled run.
