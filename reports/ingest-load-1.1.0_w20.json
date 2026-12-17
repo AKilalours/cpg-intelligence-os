@@ -1,0 +1,97 @@
+{
+ "version": "ingest-load-1.1.0",
+ "workers": 20,
+ "documents": 10000,
+ "bank_files": 20,
+ "resent_advices": 200,
+ "resent_files": 2,
+ "items_sent": 10222,
+ "wall_s": 88.2,
+ "documents_per_minute": 6803,
+ "per_document_ms": {
+  "p50": 93.2,
+  "p95": 483.7,
+  "max": 6032.9
+ },
+ "arrival_to_done_ms": {
+  "p50": 19237.1,
+  "p95": 83857.6
+ },
+ "p95_ms_by_each_1000_documents_done": [
+  32.0,
+  19.3,
+  173.3,
+  177.6,
+  541.2,
+  321.9,
+  518.6,
+  664.8,
+  2494.5,
+  352.9
+ ],
+ "bank_file_ms": {
+  "p50": 4222.3,
+  "max": 8256.7
+ },
+ "statuses": {
+  "already_loaded": 202,
+  "loaded": 20,
+  "waiting": 10000
+ },
+ "errors": 0,
+ "errors_by_kind": {},
+ "first_error": null,
+ "deadlocks": 0,
+ "machine": {
+  "before_start": {
+   "waited_s": 0,
+   "waited_for": [],
+   "load_1m_at_start": 3.18
+  },
+  "during_run": {
+   "cores": 10,
+   "samples": 83,
+   "load_1m": {
+    "mean": 10.7,
+    "max": 23.5
+   },
+   "cpu_percent_of_all_cores": {
+    "mean": 81.6,
+    "max": 99.7
+   }
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1",
+    "streaming-canvas-search-ltr-airflow-1",
+    "streaming-canvas-search-ltr-api-1",
+    "streaming-canvas-search-ltr-dashboard-1",
+    "streaming-canvas-search-ltr-drift-monitor-1",
+    "streaming-canvas-search-ltr-grafana-1",
+    "streaming-canvas-search-ltr-minio-1",
+    "streaming-canvas-search-ltr-redis-1",
+    "streaming-canvas-search-ltr-redis-exporter-1",
+    "streamlens-control-plane"
+   ]
+  }
+ },
+ "checks": {
+  "advices_missing": 0,
+  "advices_not_sent_but_present": 0,
+  "advices": 10000,
+  "advices_applied": 10000,
+  "credits": 10000,
+  "credits_applied": 10000,
+  "payments": 10000,
+  "lines": 25036,
+  "lines_expected": 25036,
+  "bank_files_loaded": 20,
+  "left_waiting_or_held": 0,
+  "lost": 0,
+  "duplicates": 0,
+  "payments_short": 0,
+  "lines_short": 0
+ },
+ "passed": true
+}

@@ -2841,3 +2841,65 @@ repeated email): **0** became payments, each held or rejected with its reason.
 quirks (other funds types, debit detail, multi-currency groups) are refused rather than read. DMARC is taken from
 the receiving server's Authentication-Results header, so it is only as good as that server. The sender domain list
 is entered by a person; nothing here reads email from a live mailbox. The payments are simulated.
+
+## 150. Many retailers at once: a load test of document ingestion (rule written 2026-12-16, before any measurement)
+
+**The question.** What happens when every retailer sends at the same moment? The document path is decision 149's:
+each retailer emails remittance advices (one email, one CSV of invoice lines), the bank sends files of the matching
+credits, and only an advice and a credit that agree become a payment with its lines.
+
+**The load.** 20 simulated retailers x 500 emailed advices = **10,000 documents**, plus the bank's 20 files that
+carry their 10,000 credits (500 each). Mixed in: 200 exact re-sends of advices (2%) and 2 re-sent bank files, as a
+mail server or bank retry would send them. All 10,222 items are queued at one instant in a seeded random order
+(seed 150) and taken by a pool of workers, each with its own database connection, calling the code as it is
+today (`cash_intake.load_email` / `load_bank_file`). Nothing is retried: an error is recorded, not hidden.
+Simulated retailers, invoices and amounts; a fresh empty database built by the migrations; one laptop.
+
+**Pass or fail, checked afterwards by SQL on the tables, not by the loader's own answers.**
+- **Zero lost**: every one of the 10,000 advices has its row, every one of the 10,000 credits has its row, and
+  every advice is `applied` to a payment with nothing left waiting or held.
+- **Zero duplicates**: exactly 10,000 payments (one per retailer and reference), exactly the expected number of
+  remittance lines with no line twice, the re-sent advices and files adding nothing.
+- No worker error.
+
+**Reported.** Documents per minute (the 10,000 advices over the wall time of the whole burst); the 50th and 95th
+percentile time per document (from a worker picking it up to its call returning) and from arrival (the shared
+instant) to done; service time by each successive 1,000 documents, to show whether it slows as tables grow;
+deadlocks and errors by kind.
+
+**What broke first.** Scored first at **20 workers** (one per retailer). If that passes, the same load runs once
+each at **40 and then 80 workers** on a fresh database, stopping at the first level where any check fails or an
+error appears; that level, its first error and its cause are the answer. If nothing fails up to 80 (Postgres here
+allows 100 connections), the answer is the first limit seen: where throughput stopped rising, and why. Every run
+is reported, including failures; a fix, if one is made, is a separate labelled run, not a replacement.
+
+**Addendum (written 2026-12-17, after the first 20-worker run and before any other run).** The first run at 20
+workers (`reports/ingest-load-1.0.0_w20.json`, harness 1.0.0) passed every check. It did not record how busy the
+laptop was, so two things are added before anything else is measured:
+- **Busy-machine guard.** Before a timed run starts, the harness waits until no heavy job is running: no SafetyEval
+  replay (`run_live_provider_eval`), no local model runner using CPU, no other process above 50% CPU, and the
+  1-minute load average below 4 on this 10-core laptop. What it waited for, and for how long, is written into
+  the report.
+- **CPU load recorded.** Once a second during the run: the 1-minute load average and total CPU use of the laptop,
+  reported as mean and maximum. The report also lists the Docker VM size (Postgres runs in a 2-CPU, 4 GB VM) and
+  the other containers running in it, since they share that VM.
+The workload, the seed, the checks and the pass rule do not change (harness 1.1.0 only adds the recording). The
+1.0.0 run stays the scored 20-worker result and the README headline. One repeat at 20 workers on 1.1.0 is run
+only to give its CPU load; it is reported beside the first, whichever is faster, and never replaces it. Then 40
+and 80 workers run once each on 1.1.0, as the rule above says.
+
+**Result.** 20 workers (scored, harness 1.0.0): **6,702** documents per minute, 95th percentile **398 ms** per
+document, **0** lost, **0** duplicates, **0** errors; passed. Repeat at 20 on 1.1.0, for CPU only: 6,803 per minute,
+484 ms, passed, laptop CPU 82% mean. 40 workers: 13,103 per minute, 306 ms, passed (the guard waited 6 minutes for
+a quiet machine first). **80 workers: failed**: 3 errors, all `UniqueViolation` on `remittance_advice_sha256_key`,
+first at 0.9 s on `R01-00121.eml`; 0 lost and 0 duplicates by SQL, so the database's unique key held. Throughput
+fell from 13,103 to 11,232 per minute. **What broke first:** `cash_intake.load_email` checks whether an advice is
+already on file and then inserts it as two steps, so an advice and its re-send picked up by two workers at the
+same moment both pass the check and the second insert is refused with an error instead of "already loaded".
+A second race, found in the statuses after the run (the pass checks count errors, not labels): 2 re-sent bank
+files that arrived while their original was still loading were answered `previously_rejected` instead of
+`already_loaded`, because `load_bank_file` calls any earlier run that has not succeeded "rejected", including one
+still running. Wrong label, no data harm (20 bank files loaded once). **Why throughput stopped rising:** Postgres runs in a
+2-CPU, 4 GB Docker VM shared with another project's containers. **Limits:** one laptop, simulated documents,
+Postgres in a small VM; the CPU figures are smoothed averages that understate short peaks. The fix is a separate
+change with its own labelled run.

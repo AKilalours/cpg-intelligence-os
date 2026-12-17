@@ -1,0 +1,113 @@
+{
+ "version": "ingest-load-1.1.0",
+ "workers": 40,
+ "documents": 10000,
+ "bank_files": 20,
+ "resent_advices": 200,
+ "resent_files": 2,
+ "items_sent": 10222,
+ "wall_s": 45.8,
+ "documents_per_minute": 13103,
+ "per_document_ms": {
+  "p50": 62.5,
+  "p95": 306.4,
+  "max": 10699.2
+ },
+ "arrival_to_done_ms": {
+  "p50": 16714.7,
+  "p95": 43428.7
+ },
+ "p95_ms_by_each_1000_documents_done": [
+  62.6,
+  53.3,
+  43.8,
+  56.2,
+  275.0,
+  312.6,
+  301.8,
+  343.9,
+  1523.4,
+  331.8
+ ],
+ "bank_file_ms": {
+  "p50": 11550.5,
+  "max": 14626.1
+ },
+ "statuses": {
+  "already_loaded": 202,
+  "loaded": 20,
+  "waiting": 10000
+ },
+ "errors": 0,
+ "errors_by_kind": {},
+ "first_error": null,
+ "deadlocks": 0,
+ "machine": {
+  "before_start": {
+   "waited_s": 361,
+   "waited_for": [
+    "/Applications/Claude.app/Contents/Frameworks/Claude Helper",
+    "/System/Library/PrivateFrameworks/AppleNeuralEngine.framewor",
+    "/System/Library/PrivateFrameworks/VisualIntelligenceServices",
+    "1-minute load average 10.1",
+    "1-minute load average 10.8",
+    "1-minute load average 11.4",
+    "1-minute load average 12.0",
+    "1-minute load average 13.1",
+    "1-minute load average 13.9",
+    "1-minute load average 15.1",
+    "1-minute load average 18.2",
+    "1-minute load average 22.7",
+    "1-minute load average 4.5",
+    "1-minute load average 6.1",
+    "1-minute load average 7.5"
+   ],
+   "load_1m_at_start": 3.47
+  },
+  "during_run": {
+   "cores": 10,
+   "samples": 44,
+   "load_1m": {
+    "mean": 4.0,
+    "max": 4.4
+   },
+   "cpu_percent_of_all_cores": {
+    "mean": 37.8,
+    "max": 87.9
+   }
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1",
+    "streaming-canvas-search-ltr-airflow-1",
+    "streaming-canvas-search-ltr-api-1",
+    "streaming-canvas-search-ltr-dashboard-1",
+    "streaming-canvas-search-ltr-drift-monitor-1",
+    "streaming-canvas-search-ltr-grafana-1",
+    "streaming-canvas-search-ltr-minio-1",
+    "streaming-canvas-search-ltr-redis-1",
+    "streaming-canvas-search-ltr-redis-exporter-1",
+    "streamlens-control-plane"
+   ]
+  }
+ },
+ "checks": {
+  "advices_missing": 0,
+  "advices_not_sent_but_present": 0,
+  "advices": 10000,
+  "advices_applied": 10000,
+  "credits": 10000,
+  "credits_applied": 10000,
+  "payments": 10000,
+  "lines": 25036,
+  "lines_expected": 25036,
+  "bank_files_loaded": 20,
+  "left_waiting_or_held": 0,
+  "lost": 0,
+  "duplicates": 0,
+  "payments_short": 0,
+  "lines_short": 0
+ },
+ "passed": true
+}

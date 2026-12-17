@@ -1,0 +1,110 @@
+{
+ "version": "ingest-load-1.1.0",
+ "workers": 80,
+ "documents": 10000,
+ "bank_files": 20,
+ "resent_advices": 200,
+ "resent_files": 2,
+ "items_sent": 10222,
+ "wall_s": 53.4,
+ "documents_per_minute": 11232,
+ "per_document_ms": {
+  "p50": 88.8,
+  "p95": 520.0,
+  "max": 34165.5
+ },
+ "arrival_to_done_ms": {
+  "p50": 6331.8,
+  "p95": 49924.0
+ },
+ "p95_ms_by_each_1000_documents_done": [
+  247.7,
+  122.7,
+  191.1,
+  131.9,
+  131.8,
+  136.3,
+  131.6,
+  125.7,
+  3274.4,
+  982.3,
+  878.3
+ ],
+ "bank_file_ms": {
+  "p50": 41409.3,
+  "max": 44283.1
+ },
+ "statuses": {
+  "already_loaded": 197,
+  "error": 3,
+  "loaded": 20,
+  "previously_rejected": 2,
+  "waiting": 10000
+ },
+ "errors": 3,
+ "errors_by_kind": {
+  "UniqueViolation": 3
+ },
+ "first_error": {
+  "i": 121,
+  "kind": "advice",
+  "status": "error",
+  "start": 0.8319041728973389,
+  "end": 0.9063582420349121,
+  "error": "UniqueViolation: duplicate key value violates unique constraint \"remittance_advice_sha256_key\"",
+  "name": "R01-00121.eml"
+ },
+ "deadlocks": 0,
+ "machine": {
+  "before_start": {
+   "waited_s": 0,
+   "waited_for": [],
+   "load_1m_at_start": 3.68
+  },
+  "during_run": {
+   "cores": 10,
+   "samples": 51,
+   "load_1m": {
+    "mean": 9.4,
+    "max": 10.9
+   },
+   "cpu_percent_of_all_cores": {
+    "mean": 38.1,
+    "max": 75.9
+   }
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1",
+    "streaming-canvas-search-ltr-airflow-1",
+    "streaming-canvas-search-ltr-api-1",
+    "streaming-canvas-search-ltr-dashboard-1",
+    "streaming-canvas-search-ltr-drift-monitor-1",
+    "streaming-canvas-search-ltr-grafana-1",
+    "streaming-canvas-search-ltr-minio-1",
+    "streaming-canvas-search-ltr-redis-1",
+    "streaming-canvas-search-ltr-redis-exporter-1",
+    "streamlens-control-plane"
+   ]
+  }
+ },
+ "checks": {
+  "advices_missing": 0,
+  "advices_not_sent_but_present": 0,
+  "advices": 10000,
+  "advices_applied": 10000,
+  "credits": 10000,
+  "credits_applied": 10000,
+  "payments": 10000,
+  "lines": 25036,
+  "lines_expected": 25036,
+  "bank_files_loaded": 20,
+  "left_waiting_or_held": 0,
+  "lost": 0,
+  "duplicates": 0,
+  "payments_short": 0,
+  "lines_short": 0
+ },
+ "passed": false
+}
