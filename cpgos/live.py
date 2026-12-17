@@ -148,6 +148,25 @@ def ocr_problem(version: str) -> str | None:
             f"sample answers come from")
 
 
+def live_problems(status: dict) -> list[str]:
+    """What is wrong with a running live server, from its /live/status alone (no uploads). Empty when fine.
+
+    Example: {"ocr": "tesseract-5.3.0-psm3-x2", ...} with no "ocr_expected" is a server still on code from before
+    the OCR check existed, reading with Tesseract 5.3: two problems.
+    """
+    out = []
+    if "ocr" not in status:
+        return ["the server's status has no OCR engine: not the live API, or a much older one"]
+    problem = ocr_problem(status["ocr"])
+    if problem:
+        out.append(f"the server's {problem}")
+    if "ocr_expected" not in status:
+        out.append("the server runs code from before the OCR check (decision 145 fix): it has not been redeployed")
+    if not status.get("commit"):
+        out.append("the server does not report which commit it runs: it has not been redeployed since that was added")
+    return out
+
+
 def extractor_version(rules_model_id: int, layout_model_id: int | None) -> str:
     return f"{rules.RULES_VERSION}+model{rules_model_id}+layout{layout_model_id or 'none'}+{ocr.engine_id()}"
 

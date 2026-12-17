@@ -2990,3 +2990,33 @@ statements instead of several per event (it was keeping up with only about 540 e
 wait is 10 ms instead of the client's 500 ms default. **Limits:** one laptop, one broker node, simulated POS data
 on real M5 sales, events in the order weeks become known, 1,000 a second is the rate tested and not the maximum.
 The training read is ready for any training job; the existing demand forecaster is not rewired to it.
+
+## 152. Why the live server never got the Tesseract 5.5 fix, and a check that catches it (2026-12-17)
+
+**What was seen.** After PR #72 (decision 145 fix: Debian trixie, Tesseract 5.5, a build that refuses another
+series), `https://cpgos-live.onrender.com/live/status` still said `"ocr": "tesseract-5.3.0-psm3-x2"`.
+
+**Root cause.** The server was not running PR #72's code at all: its status had none of the fields PR #72 added
+(`ocr_expected`, `ocr_problem`). The image itself is fine: built locally from `git archive` of main it reports
+Tesseract 5.5.0, passes its own version gate and answers `/live/health`. What was missing is the deploy. Render
+has never reported a deployment of any commit back to GitHub (the repository's only deployments are GitHub
+Pages), and nothing in the repository asks Render to deploy, so `autoDeploy: true` in `render.yaml` was never in
+effect for this service (it applies only to a service created from the Blueprint with Render's GitHub connection).
+The server kept the first build of decision 145. Nothing checked: `make live-check` uploads samples, so it was
+run by hand and only before PR #72.
+
+**Fix.** `.github/workflows/live.yml` asks Render to deploy through the service's deploy hook (a repository
+secret) whenever `cpgos/`, `deploy/live/` or `render.yaml` change on main, waits for the new build, and checks.
+`/live/status` now reports the commit Render built (`RENDER_GIT_COMMIT`). The check
+(`scripts/live_status_check.py`, status only, no uploads) fails when the server reads with another Tesseract
+series than the measured one, runs code from before the OCR check, does not report its commit, or runs a commit
+older than the last change to its code. It runs after every deploy request and once a day; until the server is
+redeployed it fails, on purpose. Tests in `tests/test_live.py` use the stale server's real status and fail on
+the old code. Also: the Dockerfile makes `/app` readable by the server's user whatever the build machine's file
+modes (a local build from a working copy with owner-only files failed to start; Render's git clone was not
+affected).
+
+**Needs one dashboard step** (the hook URL is a secret only the owner can copy): Render dashboard, service
+`cpgos-live`, Settings, Deploy Hook, copy; then GitHub, Settings, Secrets and variables, Actions, new repository
+secret `RENDER_DEPLOY_HOOK_URL`. Until then, Render dashboard, `cpgos-live`, Manual Deploy, "Deploy latest commit"
+redeploys once.

@@ -12,6 +12,8 @@ WORKDIR /app
 COPY deploy/live/requirements.lock ./requirements.lock
 RUN pip install --no-cache-dir --no-deps -r requirements.lock
 COPY cpgos ./cpgos
+# Readable by the unprivileged user whatever the build machine's file modes (a git clone gives 644; a working copy may not).
+RUN chmod -R a+rX /app
 # Refuse to build a server whose Tesseract is not the measured series (cpgos/live.py OCR_SERIES).
 RUN PYTHONPATH=/app python -c "import sys; from cpgos import live; from cpgos.documents import ocr; v = ocr.tesseract_version(); p = live.ocr_problem(v); print('Tesseract', v); sys.exit('STOP: ' + p if p else 0)"
 RUN useradd --create-home --uid 10001 live

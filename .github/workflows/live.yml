@@ -1,0 +1,57 @@
+# Keep the live Render server on current code and on the measured Tesseract (docs/decisions.md 152).
+# Render never deployed a commit by itself (no deploy was ever reported back), so this workflow asks it to, through
+# the service's deploy hook, whenever the server's code changes on main. Then, and once a day, it reads
+# /live/status and fails if the server reads with another Tesseract series than the measured 5.5 or runs code
+# older than the last change to cpgos/ or deploy/live/.
+# One-time setup: Render dashboard -> cpgos-live -> Settings -> Deploy Hook -> copy the URL; GitHub repository
+# -> Settings -> Secrets and variables -> Actions -> New repository secret RENDER_DEPLOY_HOOK_URL.
+name: live
+on:
+  push:
+    branches: [main]
+    paths: ["cpgos/**", "deploy/live/**", "render.yaml", "scripts/live_status_check.py", ".github/workflows/live.yml"]
+  schedule:
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live
+  cancel-in-progress: false
+jobs:
+  deploy-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                       # the check compares the server's commit with main's history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet --no-deps -r deploy/live/requirements.lock
+      - name: Ask Render to deploy
+        id: deploy
+        if: github.event_name != 'schedule'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set, so nothing was deployed (docs/decisions.md 152)"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "requested=1" >> "$GITHUB_OUTPUT"
+      - name: Check the live server
+        env:
+          API: ${{ vars.CPGOS_LIVE_API_URL }}
+          REQUESTED: ${{ steps.deploy.outputs.requested }}
+        run: |
+          SINCE=$(git log -1 --format=%H -- cpgos deploy/live render.yaml)
+          tries=1
+          [ "$REQUESTED" = 1 ] && tries=30          # a free build takes several minutes: wait up to 30
+          for i in $(seq 1 $tries); do
+            python scripts/live_status_check.py --api "$API" --since "$SINCE" && exit 0
+            [ "$i" -lt "$tries" ] && sleep 60
+          done
+          exit 1
