@@ -3154,3 +3154,14 @@ serves this year's holidays.
 **Measured once after the fix,** same setup as decision 153 (c) on a copy of the database: failed API calls per
 500 feature calls with the API down, against 614 before; p50 and p95 of those calls; and the first call of a new
 process after warm-up from the real API, nothing on file. Reported as measured.
+
+**Result (measured once, `reports/on-demand-latency-1.1.0.json`).** The five tests failed on the #84 code (the
+backoff test: 500 API calls in 500 feature calls) and pass after the fix.
+- **API down, 500 calls, cache expired:** **2** failed API calls, against **614** before (tries at 0 s and 1 s; the
+  500 calls took 2.97 s, so the next try, at 3 s, was not reached). All 500 served stale; p50 5.8 ms, p95 10.5 ms
+  (10.7 ms before).
+- **New process, nothing in memory or on file, real API:** warm-up of 2014 to 2017 took 0.83 s and 0.88 s; the
+  first call then served **fresh** holidays in 13.3 ms (forecast) and 9.4 ms (cash), where before it served none.
+Laptop CPU 12.5% mean, load 2.3; no other heavy job. **Limits:** if the API is down at start and nothing was ever
+saved, warm-up cannot fill the cache and the first call still serves no holidays (the warm-up then reports
+"none"); the breaker is per process.
