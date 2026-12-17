@@ -1,0 +1,67 @@
+{
+ "version": "on-demand-1.1.0",
+ "before": {
+  "report": "on-demand-latency-1.0.0.json",
+  "c_api_down_failed_api_calls_per_500": 614
+ },
+ "machine": {
+  "waited": {
+   "waited_s": 0,
+   "waited_for": [],
+   "load_1m_at_start": 2.4
+  },
+  "cores": 10,
+  "samples": 5,
+  "load_1m": {
+   "mean": 2.3,
+   "max": 2.3
+  },
+  "cpu_percent_of_all_cores": {
+   "mean": 12.5,
+   "max": 14.9
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1"
+   ]
+  }
+ },
+ "d_cold_after_warm_up_real_api": {
+  "forecast": {
+   "warm_up_s": 0.832,
+   "warm_up": {
+    "2014": "api",
+    "2015": "api",
+    "2016": "api",
+    "2017": "api"
+   },
+   "first_call_ms": 13.31,
+   "api": "fresh"
+  },
+  "cashapp": {
+   "warm_up_s": 0.875,
+   "warm_up": {
+    "2014": "api",
+    "2015": "api",
+    "2016": "api",
+    "2017": "api"
+   },
+   "first_call_ms": 9.38,
+   "api": "fresh"
+  }
+ },
+ "c_api_down": {
+  "calls": 500,
+  "p50_ms": 5.8,
+  "p95_ms": 10.49,
+  "max_ms": 14.91,
+  "mean_ms": 5.91,
+  "api": {
+   "stale": 500
+  },
+  "failed_api_calls": 2,
+  "wall_s": 2.97,
+  "passed": true
+ }
+}

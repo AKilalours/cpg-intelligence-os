@@ -3127,3 +3127,41 @@ difference -0.0007, interval -0.0051 to +0.0033: not below zero, so the rule say
 expected before scoring: the M5 calendar already gives the model national holidays; state scope and observed dates
 add little. The retrained baseline scored 0.8551 on the test, matching decision 104's 0.855. LightGBM used every
 core during the 220 s run (load 5.4 mean), which is the model itself, not a competing job.
+
+## 154. A down API is not called on every request, and a new process never starts empty (rule written 2026-12-17, before the fix)
+
+**What #84 found (decision 153).** With the holiday API refusing connections, every call started a new refresh:
+614 failed API calls in 500 feature calls. And a new process with nothing in memory or on file served no holidays
+on its first call, because the real API took longer than the 250 ms budget.
+
+**Fix 1: backoff (a circuit breaker for the API).** After a failed API call, no call to the API is made for 1 s;
+each further failure in a row doubles the wait (1, 2, 4, 8 s and so on), capped at 5 minutes. One success resets
+it. The breaker is per API, not per year: one down API is one problem. While it is open, calls serve the last saved
+value marked stale, without waiting. Example: API down at 10:00:00.000; calls at 10:00:00.010 to 10:00:00.990 do not
+call it; the first call after 10:00:01 tries once, fails, and the next try waits until 10:00:03.
+
+**Fix 2: warm-up.** `FeatureServer.start()` fetches the holiday years the next days need (last year to next year)
+before the server takes calls, waiting up to 10 s per year (not the 250 ms budget), and then again once a day on a
+schedule. If the API fails during warm-up, what is on file in Postgres is loaded into memory instead. Example: a
+new process starts at 08:00, the API answers after 0.6 s: warm-up waits for it, and the first call at 08:00:01
+serves this year's holidays.
+
+**Tests that fail on the #84 code:** (1) API down, 500 calls over 5 s of injected clock time: at most 4 API calls
+(tries at 0, 1, 3 s), every call stale, and the wait sequence 1, 2, 4, ... 256, 300, 300 s; a success resets it.
+(2) Empty cache, nothing on file, an API that answers after 0.6 s: after `start()`, the first call has holidays.
+(3) The daily schedule fetches again. (4) Warm-up with the API down loads what is on file.
+
+**Measured once after the fix,** same setup as decision 153 (c) on a copy of the database: failed API calls per
+500 feature calls with the API down, against 614 before; p50 and p95 of those calls; and the first call of a new
+process after warm-up from the real API, nothing on file. Reported as measured.
+
+**Result (measured once, `reports/on-demand-latency-1.1.0.json`).** The five tests failed on the #84 code (the
+backoff test: 500 API calls in 500 feature calls) and pass after the fix.
+- **API down, 500 calls, cache expired:** **2** failed API calls, against **614** before (tries at 0 s and 1 s; the
+  500 calls took 2.97 s, so the next try, at 3 s, was not reached). All 500 served stale; p50 5.8 ms, p95 10.5 ms
+  (10.7 ms before).
+- **New process, nothing in memory or on file, real API:** warm-up of 2014 to 2017 took 0.83 s and 0.88 s; the
+  first call then served **fresh** holidays in 13.3 ms (forecast) and 9.4 ms (cash), where before it served none.
+Laptop CPU 12.5% mean, load 2.3; no other heavy job. **Limits:** if the API is down at start and nothing was ever
+saved, warm-up cannot fill the cache and the first call still serves no holidays (the warm-up then reports
+"none"); the breaker is per process.

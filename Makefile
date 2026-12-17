@@ -9,7 +9,7 @@ ROUND ?= 2
 SPLIT ?= validation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report corrections-design corrections-score reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build live-api live-samples live-lock live-seed live-check dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop stream-setup stream-up stream-stop live-features-run on-demand-latency on-demand-forecast evals-setup evals-lock judge-dataset judge-dev judge-score
+.PHONY: help setup lock doctor db migrate stop download load-m5 load-cord decide-docs regress-docs export-regressions names-analysis receipts-collect receipts-eval finance-world finance-evidence finance-restore-evidence real-run world-sidecar agent-design agent-score agent-report agent-seeds consistency-seeds model-seeds expected-seeds evidence-design evidence-score evidence-report evidence-damage-design evidence-damage-score evidence-damage-report entity-design entity-score entity-report letters-local stp-simulate stp-frontier stp-fresh stp-status forecast-design forecast-score forecast-publish prophet-design prophet-score lost-gate-score lost-second-look promo-score promo-publish drift-design drift-dev drift-watch drift-fresh codes-baselines codes-prompted setup-lora codes-lora codes-hybrid codes-paired codes-report corrections-design corrections-score reconcile eval-recon load-fatura train-router eval-router route-docs learn-rules extract-docs eval-extract vlm-dev eval-cascade vlm-collect routing-estimate routing-calibration routing-holdout test api web up demo-snapshot demo-upload public-snapshot public-snapshot-check public-build live-api live-samples live-lock live-seed live-check dbt-setup dbt-lock dbt dbt-docs phoenix phoenix-stop stream-setup stream-up stream-stop live-features-run on-demand-latency on-demand-forecast on-demand-fixes evals-setup evals-lock judge-dataset judge-dev judge-score
 
 help:  ## List commands
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -345,6 +345,9 @@ on-demand-latency: $(PY)  ## Decision 153: p50/p95 of the one-call feature fetch
 
 on-demand-forecast: $(PY)  ## Decision 153: does the holiday API feature improve the forecast? gbm-1.3.0 vs gbm-1.2.0, scored once
 	caffeinate -i $(PY) scripts/on_demand_run.py forecast
+
+on-demand-fixes: $(PY)  ## Decision 154: failed API calls per 500 with the API down, and the first call after warm-up (once; a copy)
+	caffeinate -i $(PY) scripts/on_demand_run.py fixes
 
 evals-setup:  ## Create .venv-evals with the exact TruLens versions in requirements-evals.lock (never in the app's .venv)
 	$(PYTHON) -m venv .venv-evals

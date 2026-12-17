@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454
 | Bank file and email remittance | **32 of 32** payments rebuilt from a BAI2 bank file and emailed advice, in either order, same lines and matches; **10** planted faults, **0** became payments | files this code wrote plus hand-edited faults, no real bank file (decision 149) |
 | Many retailers at once | 20 retailers x 500 emailed advices at one instant: **6,702** documents per minute, 95% of documents in **398 ms** or less, **0** lost, **0** duplicates | one laptop, 20 workers, 222 re-sends mixed in; at 80 workers two re-send races broke first (3 errors, 0 duplicates); fixed, 80 workers then passed (decision 150) |
 | Live store features | **1,040 of 1,040** live values identical to the training read for the same moment; **0 of 200** training reads moved by future data; **0.065 s** behind (p95) | local Redpanda stream, 62,400 POS events at 1,000 a second, one laptop (decision 151) |
-| On-demand features (3 sources, 1 call) | served = training read on every replayed day; **9.6 ms** p95; API down or hanging: last value marked stale, **10.7 ms** p95; holiday feature **not shipped**: held-out difference -0.17%, interval includes zero | free public holiday API, one laptop; cold start with nothing on file serves no holidays (decision 153) |
+| On-demand features (3 sources, 1 call) | served = training read on every replayed day; **9.6 ms** p95; API down or hanging: last value marked stale, **10.7 ms** p95; holiday feature **not shipped**: held-out difference -0.17%, interval includes zero | free public holiday API, one laptop; after the follow-up a down API costs **2** failed calls per 500 (was 614) and a new process warms its cache first (decisions 153, 154) |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
@@ -593,8 +593,9 @@ partner (bank holidays, next business day) as context for the reviewer; its deci
 | API answers after 5 s (500 calls, all served stale) | 5.4 ms | 10.4 ms |
 | API refuses connections (500 calls, all served stale) | 6.4 ms | 10.7 ms |
 
-The call never waits more than 250 ms for the API. Found: a new process with nothing on file serves no holidays on
-its first call (the real API took longer than 250 ms), and a down API is retried on every call (no backoff).
+The call never waits more than 250 ms for the API. Found in #84 and fixed in decision 154: a down API was retried on
+every call (614 failed calls per 500; now a backoff of 1 s doubling to 5 minutes: 2), and a new process with nothing
+on file served no holidays on its first call (now it warms its cache at start and daily: first call fresh, 13 ms).
 The holiday feature did not make the forecast better: held-out WRMSSE 0.8536 vs 0.8551, interval -0.0046 to
 +0.0012; on holiday weeks of 4 earlier origins, interval -0.0051 to +0.0033. Not shipped. Run:
 `make on-demand-latency on-demand-forecast`.

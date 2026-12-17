@@ -39,15 +39,15 @@ PAYLOADS = {
 class FakeApi:
     """mode: 'ok' answers, 'down' refuses, 'slow' answers after 5 s. `version` 2 adds a holiday to 2016."""
 
-    def __init__(self):
-        self.mode, self.version, self.calls = "ok", 1, 0
+    def __init__(self, slow_s: float = 5.0):
+        self.mode, self.version, self.calls, self.slow_s = "ok", 1, 0, slow_s
 
     def __call__(self, year: int) -> list:
         self.calls += 1
         if self.mode == "down":
             raise ConnectionError("refused")
         if self.mode == "slow":
-            time.sleep(5)
+            time.sleep(self.slow_s)
         rows = list(PAYLOADS.get(year, []))
         if self.version == 2 and year == 2016:
             rows.append(_h("2016-02-29", "Leap Day (added later)", False, ["US-WI"], ("Public",)))
@@ -270,3 +270,81 @@ def test_cash_matches_carry_the_features_as_context_and_decide_the_same(conn, db
     ctx = with_ctx[0].explanation["context"]
     assert set(ctx["values"]) >= {"payments_90d", "live_units_4wk", "bank_holidays_next_7d", "next_business_day"}
     cashapp.apply(conn, with_ctx[:1])                                   # the context is stored as JSON
+
+
+# ---- decision 154: backoff for a down API, warm-up at start ---------------------------------------------------
+
+def test_a_down_api_is_retried_with_growing_waits_not_on_every_call(world):
+    conn, db_url, stores, _, _ = world
+    t0 = noon(date(2016, 2, 1))
+    for y in (2015, 2016, 2017):
+        OD.save_snapshot(conn, H.key(y), FakeApi()(y), t0 - timedelta(days=2))
+    api, clock = FakeApi(), Clock(t0)
+    api.mode = "down"
+    srv = server(conn, db_url, api, clock, ttl_s=0)
+    try:
+        for i in range(500):                                          # 500 calls over 5 s of clock time
+            clock.at = t0 + timedelta(milliseconds=10 * i)
+            r = srv.fetch("forecast", stores[0], day=date(2016, 2, 1))
+            assert r["api"] == "stale" and r["values"]["holidays_week_1"] is not None
+    finally:
+        srv.close()
+    assert api.calls <= 4, f"{api.calls} API calls in 500 feature calls"   # tries at 0, 1 and 3 s
+
+
+def test_backoff_doubles_from_one_second_to_five_minutes_and_a_success_resets_it():
+    b, now = OD.Backoff(), noon(date(2016, 2, 1))
+    waits = [b.failure(now) for _ in range(12)]
+    assert waits == [1, 2, 4, 8, 16, 32, 64, 128, 256, 300, 300, 300]
+    assert b.open(now + timedelta(seconds=299)) and not b.open(now + timedelta(seconds=300))
+    b.success()
+    assert not b.open(now) and b.failure(now) == 1
+
+
+def test_after_warm_up_the_first_call_serves_holidays_even_with_an_empty_cache_and_a_slow_api(world):
+    conn, db_url, stores, _, _ = world
+    api = FakeApi(slow_s=0.6)                                          # slower than the 250 ms call budget
+    api.mode = "slow"
+    srv = server(conn, db_url, api, Clock(noon(date(2016, 2, 1))))
+    try:
+        srv.start()
+        t = time.perf_counter()
+        r = srv.fetch("forecast", stores[0], day=date(2016, 2, 1))
+        took = time.perf_counter() - t
+    finally:
+        srv.close()
+    assert r["api"] == "fresh" and r["values"]["holidays_week_2"] == 1     # Presidents Day, week of 02-15
+    assert took < 0.25 + r["seconds"]["postgres"] + 0.1
+
+
+def test_warm_up_runs_again_on_its_daily_schedule(world):
+    conn, db_url, _, _, _ = world
+    api = FakeApi()
+    srv = server(conn, db_url, api, Clock(noon(date(2016, 2, 1))), ttl_s=0)
+    try:
+        srv.start(every_s=0.05)
+        first = api.calls
+        deadline = time.time() + 3
+        while api.calls < first + 3 and time.time() < deadline:
+            time.sleep(0.02)
+    finally:
+        srv.close()
+    assert first == 3 and api.calls >= first + 3                        # 2015, 2016, 2017, then again
+
+
+def test_warm_up_with_the_api_down_loads_what_is_on_file(world):
+    conn, db_url, stores, _, _ = world
+    for y in (2015, 2016, 2017):
+        OD.save_snapshot(conn, H.key(y), FakeApi()(y), noon(date(2016, 1, 20)))
+    api = FakeApi()
+    api.mode = "down"
+    srv = server(conn, db_url, api, Clock(noon(date(2016, 2, 1))))
+    try:
+        srv.start()
+        calls = api.calls
+        r = srv.fetch("forecast", stores[0], day=date(2016, 2, 1))
+    finally:
+        srv.close()
+    assert calls == 1                                                   # the breaker stopped the other two years
+    assert api.calls == calls and r["api"] == "stale" and r["values"]["holidays_week_2"] == 1
+    assert r["values"] == OD.training_read(conn, "forecast", stores[0], date(2016, 2, 1), r["as_of"])["values"]

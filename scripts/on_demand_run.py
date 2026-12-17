@@ -34,6 +34,7 @@ from cpgos.stream import features as F  # noqa: E402
 
 VERSION = "on-demand-1.0.0"
 LATENCY_REPORT = ROOT / "reports" / "on-demand-latency-1.0.0.json"
+FIXES_REPORT = ROOT / "reports" / "on-demand-latency-1.1.0.json"     # decision 154: backoff and warm-up
 FORECAST_REPORT = ROOT / "reports" / "on-demand-forecast-1.0.0.json"
 COPY = "cpgos_od_153"
 SEED = 153
@@ -195,6 +196,55 @@ def cmd_latency() -> int:
     return 0
 
 
+def cmd_fixes() -> int:
+    """Decision 154, measured once: failed API calls per 500 calls with the API down (614 before), and the first
+    call of a new process after warm-up from the real API with nothing on file."""
+    if FIXES_REPORT.exists():
+        print(f"already measured ({FIXES_REPORT.relative_to(ROOT)}); decision 154 measures once")
+        return 0
+    quiet = bench.wait_until_quiet()
+    make_copy()
+    url = copy_url()
+    out = {"version": "on-demand-1.1.0", "before": {"report": LATENCY_REPORT.name,
+                                                    "c_api_down_failed_api_calls_per_500": 614},
+           "machine": {"waited": quiet}}
+    try:
+        with psycopg.connect(url, autocommit=True) as conn, bench.CpuSampler() as cpu:
+            connect = lambda: psycopg.connect(url)  # noqa: E731
+            # Cold start with warm-up: nothing in memory, nothing on file, the real public API.
+            cold = {}
+            for view, x, d in (("forecast", 1, date(2015, 11, 2)), ("cashapp", 11, date(2015, 11, 2))):
+                conn.execute("DELETE FROM external_feature_snapshot")
+                srv = OD.FeatureServer(conn, connect)
+                t = time.perf_counter()
+                warmed = srv.start(years=range(2014, 2018))
+                warm_s = time.perf_counter() - t
+                r = srv.fetch(view, x, day=d)
+                cold[view] = {"warm_up_s": round(warm_s, 3), "warm_up": warmed, "first_call_ms":
+                              round(r["seconds"]["total"] * 1000, 2), "api": r["api"]}
+                srv.close(wait=True)
+            out["d_cold_after_warm_up_real_api"] = cold
+            # (c) API down, cache expired (TTL 0), 500 calls, as in decision 153.
+            rng = random.Random(SEED)
+            _requests(conn, N_NORMAL, rng)                                  # same draws as before for (a)
+            srv = OD.FeatureServer(conn, connect, fetch_year=lambda y: H.fetch_year(y, url=dead_url()),
+                                   ttl_s=0, budget_s=BUDGET_S)
+            t = time.perf_counter()
+            took, st = _run(srv, _requests(conn, N_FAULT, rng))
+            wall = time.perf_counter() - t
+            srv.close()
+            s = _summary(took)
+            out["c_api_down"] = {**s, "api": st, "failed_api_calls": srv.refresh_errors, "wall_s": round(wall, 2),
+                                 "passed": set(st) == {"stale"} and s["p95_ms"] < FAULT_P95_LIMIT_S * 1000}
+        out["machine"].update(cpu.report())
+        out["machine"]["docker"] = bench.docker_context()
+    finally:
+        drop_copy()
+    FIXES_REPORT.write_text(json.dumps(out, indent=1, default=str))
+    print(json.dumps(out, indent=1, default=str))
+    return 0
+
+
 # ---- does the API feature improve the forecast? ----------------------------------------------------------------
 
 def _holiday_payloads(years: range) -> list:
@@ -287,6 +337,7 @@ def cmd_forecast() -> int:
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("latency", "forecast"):
-        sys.exit("usage: on_demand_run.py latency|forecast")
-    sys.exit(cmd_latency() if cmd == "latency" else cmd_forecast())
+    commands = {"latency": cmd_latency, "forecast": cmd_forecast, "fixes": cmd_fixes}
+    if cmd not in commands:
+        sys.exit("usage: on_demand_run.py latency|forecast|fixes")
+    sys.exit(commands[cmd]())
