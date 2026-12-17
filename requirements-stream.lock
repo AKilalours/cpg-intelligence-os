@@ -1,0 +1,3 @@
+# The stream client for the opt-in live store features (docs/decisions.md 151). Installed into .venv by: make stream-setup
+# It has no dependencies of its own. CI audits it with pip-audit; the app and its tests never import it.
+confluent-kafka==2.16.2
