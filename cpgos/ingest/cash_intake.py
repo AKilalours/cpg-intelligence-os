@@ -59,8 +59,10 @@ def load_bank_file(conn: psycopg.Connection, text: str, file_name: str,
             prior = conn.execute("""SELECT r.status FROM ingestion_run r JOIN dataset_version v USING (dataset_version_id)
                                     WHERE v.dataset_key = %s AND v.sha256 = %s ORDER BY r.run_id DESC LIMIT 1""",
                                  (DATASET_KEY, sha)).fetchone()
-            return {"status": "already_loaded" if prior and prior[0] == "succeeded" else "previously_rejected",
-                    "credits": 0}
+            # A copy still loading in another worker is not a rejection (decision 150, 80 workers).
+            status = {"succeeded": "already_loaded", "running": "being_loaded"}.get(prior[0] if prior else "",
+                                                                                   "previously_rejected")
+            return {"status": status, "credits": 0}
         dv = dv[0]
         run = conn.execute("""INSERT INTO ingestion_run (dataset_version_id, contract_name, contract_version,
                                                          code_version, status, scope)

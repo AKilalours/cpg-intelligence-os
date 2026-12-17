@@ -7,6 +7,7 @@ matches it saw before. Then each kind of bad input is planted once, and none of 
 
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import date
 from decimal import Decimal
@@ -104,6 +105,25 @@ def test_a_bank_file_whose_control_total_is_off_keeps_nothing(world):
     assert out["status"] == "rejected" and "file trailer" in out["reason"]
     assert conn.execute("SELECT count(*) FROM bank_credit").fetchone()[0] == 0
     assert ci.load_bank_file(conn, bad, "again.bai")["status"] == "previously_rejected"
+
+
+
+def test_a_bank_file_resent_while_the_first_copy_is_still_loading_is_not_called_rejected(world):
+    """Decision 150, 80 workers: a re-sent bank file arrived while its original was mid-load and was answered
+    previously_rejected. A run still in progress is not a rejection."""
+    conn, credits, *_ = world
+    text = bai2.write(credits, date(2016, 3, 1))
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    dv = conn.execute("""INSERT INTO dataset_version (dataset_key, file_name, sha256, license, data_origin)
+                         VALUES (%s, 'first.bai', %s, 'bank activity file, BAI2 layout', 'real_anchored_generated')
+                         RETURNING dataset_version_id""", (ci.DATASET_KEY, sha)).fetchone()[0]
+    run = conn.execute("""INSERT INTO ingestion_run (dataset_version_id, contract_name, contract_version, code_version,
+                                                     status, scope)
+                          VALUES (%s, %s, %s, 'test', 'running', '{}') RETURNING run_id""",
+                       (dv, bai2.CONTRACT, bai2.CONTRACT_VERSION)).fetchone()[0]   # another worker, mid-load
+    assert ci.load_bank_file(conn, text, "again.bai")["status"] == "being_loaded"
+    ci._finish(conn, run, "succeeded", len(credits), None)
+    assert ci.load_bank_file(conn, text, "again.bai")["status"] == "already_loaded"
 
 
 PLANTED = {
