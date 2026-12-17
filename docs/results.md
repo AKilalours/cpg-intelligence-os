@@ -36,6 +36,8 @@ with the uncertainty shown. Where a model lost, it was not shipped, and the page
 
 **Live features:** per-store features updated from a local Redpanda stream equal the as-of training read for the same moment in 1,040 of 1,040 cases, no future week moved a training read (0 of 200), and live features ran 0.065 s behind at the 95th percentile at 1,000 events a second on a laptop. Decision 151.
 
+**On-demand features:** one call collects warehouse history, the live stream features and US public holidays from a free public API; served values equal the as-of training read for the same moment on every replayed day; the full call takes 4.9 ms p50 and 9.6 ms p95, and with the API hanging or down it serves the last saved holidays marked stale at 10.4 to 10.7 ms p95. The holiday feature did **not** improve the forecast (held-out difference -0.0015, interval -0.0046 to +0.0012; holiday weeks -0.0007, interval includes zero), so it was not shipped. Decision 153.
+
 **Four honest negatives, kept on purpose:**
 - Predicting promotion lift: on 167 real price cuts the ML model's error (1.035) was worse than assuming no lift
   (0.986). The Promotions page shows break-even arithmetic and real evidence instead of a prediction.

@@ -18,7 +18,15 @@ FEATURES = ("h", "week_of_year", "lag1", "lag2", "lag3", "lag4", "lag8", "mean4"
             "price", "price_vs_8wk_high", "store", "dept", "cat",
             "plan_price", "plan_vs_8wk_high", "plan_vs_last", "sporting", "cultural", "national", "religious",
             "next_week_events", "snap_days", "yoy_growth13", "store_yoy_growth13")
+# gbm-1.3.0 (decision 153): the same model plus public holidays in the series' state, from the public API, for the
+# target week and the weeks on either side. Used only when asked for (with_api=True); gbm-1.2.0 is unchanged.
+API_VERSION = "gbm-1.3.0"
+API_FEATURES = ("holidays_week", "holidays_prev_week", "holidays_next_week")
 CATEGORICAL = ("store", "dept", "cat")
+
+
+def feature_names(with_api: bool = False) -> tuple:
+    return FEATURES + API_FEATURES if with_api else FEATURES
 PARAMS = {"objective": "tweedie", "tweedie_variance_power": 1.2, "learning_rate": 0.05, "num_leaves": 63,
           "min_data_in_leaf": 200, "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 1,
           "lambda_l2": 1.0, "verbose": -1, "num_threads": 0, "seed": 7}
@@ -30,7 +38,7 @@ def _codes(a: np.ndarray) -> np.ndarray:
     return inv.astype(np.float32)
 
 
-def features(w: Weekly, o: int) -> np.ndarray:
+def features(w: Weekly, o: int, with_api: bool = False) -> np.ndarray:
     """(series * HORIZON, len(FEATURES)) for forecast origin o, rows ordered series-major then h = 1..8."""
     U, P = w.units[:, :o], w.price[:, :o]
     n = U.shape[0]
@@ -68,8 +76,11 @@ def features(w: Weekly, o: int) -> np.ndarray:
         with np.errstate(invalid="ignore", divide="ignore"):
             pv = last_price / high8
         known = _known(w, t, last_price, high8, n)
-        rows.append(np.column_stack([np.full(n, h, np.float32), woy, base, ly, ly_next8, last_price, pv, cats, known, growth]))
-    X = np.stack(rows, axis=1).reshape(n * HORIZON, len(FEATURES)).astype(np.float32)
+        cols = [np.full(n, h, np.float32), woy, base, ly, ly_next8, last_price, pv, cats, known, growth]
+        if with_api:
+            cols.append(_holidays(w, t, n))
+        rows.append(np.column_stack(cols))
+    X = np.stack(rows, axis=1).reshape(n * HORIZON, len(feature_names(with_api))).astype(np.float32)
     return X
 
 
@@ -88,11 +99,20 @@ def _known(w: Weekly, t: int, last_price, high8, n) -> np.ndarray:
     return np.column_stack(cols + ev + [nxt, sn])
 
 
+def _holidays(w: Weekly, t: int, n: int) -> np.ndarray:
+    """Public holidays in week t and the weeks on either side (known in advance, never sales)."""
+    if w.holidays is None:
+        raise ValueError("gbm-1.3.0 needs Weekly.holidays (decision 153)")
+    get = lambda k: w.holidays[:, k] if 0 <= k < w.holidays.shape[1] else np.full(n, np.nan)  # noqa: E731
+    return np.column_stack([get(t), get(t - 1), get(t + 1)])
+
+
 def targets(w: Weekly, o: int) -> np.ndarray:
     return w.units[:, o:o + HORIZON].reshape(-1).astype(np.float32)
 
 
-def train(w: Weekly, origin: int, history_weeks: int = 104, every: int = 4, sample: float = 0.25, seed: int = 7):
+def train(w: Weekly, origin: int, history_weeks: int = 104, every: int = 4, sample: float = 0.25, seed: int = 7,
+          with_api: bool = False):
     """Fit on origins whose targets end before `origin`. w must not contain weeks at or after `origin`
     beyond what the caller allows; the caller passes w.upto(origin) for a forecast at `origin`."""
     import lightgbm as lgb
@@ -101,20 +121,21 @@ def train(w: Weekly, origin: int, history_weeks: int = 104, every: int = 4, samp
     origins = list(range(max(60, last - history_weeks), last + 1, every))
     Xs, ys = [], []
     for o in origins:
-        X, y = features(w, o), targets(w, o)
+        X, y = features(w, o, with_api), targets(w, o)
         keep = ~np.isnan(y) & (rng.random(len(y)) < sample)
         Xs.append(X[keep])
         ys.append(y[keep])
     X, y = np.concatenate(Xs), np.concatenate(ys)
-    ds = lgb.Dataset(X, y, feature_name=list(FEATURES), categorical_feature=list(CATEGORICAL), free_raw_data=True)
+    ds = lgb.Dataset(X, y, feature_name=list(feature_names(with_api)), categorical_feature=list(CATEGORICAL),
+                     free_raw_data=True)
     return lgb.train(PARAMS, ds, num_boost_round=ROUNDS)
 
 
-def forecast(model, w: Weekly, o: int) -> np.ndarray:
-    return np.maximum(model.predict(features(w, o)), 0).reshape(-1, HORIZON)
+def forecast(model, w: Weekly, o: int, with_api: bool = False) -> np.ndarray:
+    return np.maximum(model.predict(features(w, o, with_api)), 0).reshape(-1, HORIZON)
 
 
-def lgbm(w_hist: Weekly, o: int) -> np.ndarray:
+def lgbm(w_hist: Weekly, o: int, with_api: bool = False) -> np.ndarray:
     """Train on history before o, forecast o .. o+7. w_hist holds only weeks before o."""
     assert w_hist.units.shape[1] == o, "the model must not be given weeks at or after the forecast origin"
-    return forecast(train(w_hist, o), w_hist, o)
+    return forecast(train(w_hist, o, with_api=with_api), w_hist, o, with_api)
