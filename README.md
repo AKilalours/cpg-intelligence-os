@@ -43,7 +43,7 @@ https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454
 | ERP write-back | **0** duplicate or missing postings: 76 instructions, 19 lost answers, senders killed mid-call | a sender that just retries: **22** duplicates under the same faults (stand-in ERP, decision 147) |
 | Learning from reviewer corrections | lines sent to people **62% → 8.5%**, **0** wrong answers accepted; with 5% of people's answers wrong, **0** | one confirmation instead of two: **12** wrong accepted; generated reason text (decision 148) |
 | Bank file and email remittance | **32 of 32** payments rebuilt from a BAI2 bank file and emailed advice, in either order, same lines and matches; **10** planted faults, **0** became payments | files this code wrote plus hand-edited faults, no real bank file (decision 149) |
-| Many retailers at once | 20 retailers x 500 emailed advices at one instant: **6,702** documents per minute, 95% of documents in **398 ms** or less, **0** lost, **0** duplicates | one laptop, 20 workers, 222 re-sends mixed in; at 80 workers a re-send race returned 3 errors, the database still kept 0 duplicates (decision 150) |
+| Many retailers at once | 20 retailers x 500 emailed advices at one instant: **6,702** documents per minute, 95% of documents in **398 ms** or less, **0** lost, **0** duplicates | one laptop, 20 workers, 222 re-sends mixed in; at 80 workers two re-send races broke first (3 errors, 0 duplicates); fixed, 80 workers then passed (decision 150) |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
@@ -530,6 +530,8 @@ exactly one payment with its lines.
 | 20 (repeat, only for CPU) | 6,803 | 484 ms | 0 | 0 | 0 | 82% / 100%, load 10.7 / 23.5 |
 | 40 | 13,103 | 306 ms | 0 | 0 | 0 | 38% / 88%, load 4.0 / 4.4 |
 | 80 | 11,232 | 520 ms | 0 | 0 | **3** | 38% / 76%, load 9.4 / 10.9 |
+| 80, after fixing the advice race | 9,915 | 954 ms | 0 | 0 | 0 (1 bank re-send mislabelled) | 36% / 82%, load 3.9 / 4.5 |
+| **80, after both fixes** (harness 1.2.0 also counts wrong answers) | **11,051** | **645 ms** | **0** | **0** | **0**, 0 wrong answers | 31% / 74%, load 8.6 / 10.2 |
 
 - **What broke first:** at 80 workers, 3 re-sent advices returned an error (`UniqueViolation`) instead of "already
   loaded". The loader checked "is this file already here?" and then inserted it as two separate steps; when the
@@ -537,6 +539,9 @@ exactly one payment with its lines.
   key refused the second insert. No document was lost or written twice: the constraint held. A second, quieter
   race in the same run: 2 re-sent bank files that arrived while the original was still loading were answered
   "previously rejected" instead of "already loaded" (wrong label, no data harm; the 20 and 40 worker runs had none).
+- **Fixed, each with a test that failed first:** an advice is now inserted only if absent in one step, and a bank
+  file re-sent while its first copy is still loading is answered "being loaded". 80 workers then passed every check,
+  including a new one that every re-sent item gets the right answer. Each fix run is a separate labelled report.
 - **Throughput stopped rising between 40 and 80 workers** (13,103 to 11,232 per minute). Postgres runs in a 2-CPU,
   4 GB Docker VM shared with another project's containers, so 80 connections mostly queue there.
 - The slowest single document took up to 34 s at 80 workers (6 s at 20): waits for locks on the payment tables.

@@ -34,7 +34,7 @@ from cpgos.ingest import bai2, cash_intake  # noqa: E402
 from cpgos.ingest import email_advice as ea  # noqa: E402
 
 SEED, RETAILERS, PER_RETAILER, RESENT_ADVICES, RESENT_FILES = 150, 20, 500, 200, 2
-VERSION = "ingest-load-1.1.0"   # 1.1.0 adds the busy-machine guard and CPU recording (decision 150 addendum)
+VERSION = "ingest-load-1.2.0"   # 1.1.0: busy-machine guard, CPU recording; 1.2.0: wrong answers to re-sends (decision 150)
 DAY = date(2016, 3, 1)
 
 
@@ -95,6 +95,22 @@ def _worker(args):
             out.append({"i": i, "kind": kind, "status": status, "start": start - t0, "end": time.time() - t0,
                         "error": err})
     return out
+
+
+FIRST = {"waiting", "held", "loaded"}          # a document's one real load
+RESENT = {"already_loaded", "being_loaded"}     # the only right answers to a copy
+
+
+def wrong_answers(res: list[dict]) -> int:
+    """Per document: exactly one first load, every other copy answered already/being loaded (harness 1.2.0)."""
+    by_doc: dict[int, list[str]] = {}
+    for r in res:
+        by_doc.setdefault(r["i"], []).append(r["status"])
+    wrong = 0
+    for statuses in by_doc.values():
+        firsts = sum(s in FIRST for s in statuses)
+        wrong += abs(firsts - 1) + sum(s not in FIRST | RESENT for s in statuses)
+    return wrong
 
 
 def pct(xs, p):
@@ -209,7 +225,8 @@ def run(workers: int, quiet: dict | None = None) -> dict:
         "checks": checks(url, lines_expected, {hashlib.sha256(docs[i][2]).hexdigest() for i in advices}),
     }
     c = out["checks"]
-    out["passed"] = c["lost"] == 0 and c["duplicates"] == 0 and out["errors"] == 0
+    out["wrong_answers_to_resends"] = wrong_answers(res)
+    out["passed"] = c["lost"] == 0 and c["duplicates"] == 0 and out["errors"] == 0 and out["wrong_answers_to_resends"] == 0
     drop_db(name)
     return out
 
@@ -217,6 +234,7 @@ def run(workers: int, quiet: dict | None = None) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, required=True)
+    ap.add_argument("--label", default="", help="a separate labelled run, e.g. fix (decision 150); never replaces a report")
     ap.add_argument("--smoke", action="store_true", help="2 retailers x 20 documents, no report (development only)")
     a = ap.parse_args()
     if a.smoke:
@@ -224,11 +242,11 @@ def main() -> int:
         RETAILERS, PER_RETAILER, RESENT_ADVICES, RESENT_FILES = 2, 20, 3, 1
         print(json.dumps(run(a.workers), indent=1, default=str))
         return 0
-    path = ROOT / "reports" / f"{VERSION}_w{a.workers}.json"
+    path = ROOT / "reports" / f"{VERSION}_w{a.workers}{'_' + a.label if a.label else ''}.json"
     if path.exists():
         print(f"already measured ({path.relative_to(ROOT)}); measured once per level")
         return 1
-    out = run(a.workers, bench.wait_until_quiet())
+    out = run(a.workers, bench.wait_until_quiet()) | ({"label": a.label} if a.label else {})
     path.write_text(json.dumps(out, indent=1, default=str))
     print(json.dumps({k: v for k, v in out.items() if k != "first_error"} | {"first_error": out["first_error"]},
                      indent=1, default=str))

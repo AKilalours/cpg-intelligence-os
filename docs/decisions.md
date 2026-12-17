@@ -2903,3 +2903,27 @@ still running. Wrong label, no data harm (20 bank files loaded once). **Why thro
 2-CPU, 4 GB Docker VM shared with another project's containers. **Limits:** one laptop, simulated documents,
 Postgres in a small VM; the CPU figures are smoothed averages that understate short peaks. The fix is a separate
 change with its own labelled run.
+
+**Fix run (rule written 2026-12-17, before running it).** `load_email` now inserts an advice only if its SHA-256 is
+not already on file, in one step, and answers "already loaded" when it is (a test reproduces the 80-worker race with
+two connections and failed with `UniqueViolation` before the fix). The 80-worker level then runs **once** more on
+harness 1.1.0, same workload and seed, labelled `fix` (`reports/ingest-load-1.1.0_w80_fix.json`). The failed
+80-worker run stays in the record beside it. The pass rule is unchanged: 0 lost, 0 duplicates, 0 errors. If it
+passes, 80 workers is reported as passing after the fix, and the answer to "what broke first" stays the race.
+
+**Fix run result (harness 1.1.0, labelled `fix`).** 80 workers after the advice fix: **0** errors, **0** lost,
+**0** duplicates; passed by the rule above. 9,915 documents per minute, 95th percentile 954 ms per document, CPU 36%
+mean. One re-sent bank file was still answered `previously_rejected` (the second race above, not yet fixed then).
+
+**Second fix and its run (rule written 2026-12-17, before running it).** `load_bank_file` now answers
+`being_loaded` when the same file's earlier run is still running, and `previously_rejected` only for a run that
+actually failed or was rejected (a test reproduces the mid-load state and failed before the fix). Because the
+pass checks counted errors but not answers, harness **1.2.0** adds one check, **wrong answers to re-sends**: every
+one of the 202 re-sent items must be answered `already_loaded` or `being_loaded`, and no first copy may be. Pass
+= 0 lost, 0 duplicates, 0 errors, 0 wrong answers. 80 workers runs **once** on 1.2.0, labelled `fix`; earlier runs
+stay as they are.
+
+**Second fix run result (harness 1.2.0, labelled `fix`).** 80 workers: **0** errors, **0** lost, **0** duplicates,
+**0** wrong answers to re-sends; passed. 11,051 documents per minute, 95th percentile 645 ms per document; one
+bank re-send raced its original and was answered `being_loaded`. CPU 31% mean, load 8.6 mean. Throughput at 80
+is still below 40 workers' 13,103: the 2-CPU Postgres VM, not the races, is the ceiling.

@@ -1,0 +1,91 @@
+{
+ "version": "ingest-load-1.2.0",
+ "workers": 80,
+ "documents": 10000,
+ "bank_files": 20,
+ "resent_advices": 200,
+ "resent_files": 2,
+ "items_sent": 10222,
+ "wall_s": 54.3,
+ "documents_per_minute": 11051,
+ "per_document_ms": {
+  "p50": 135.6,
+  "p95": 644.8,
+  "max": 27459.8
+ },
+ "arrival_to_done_ms": {
+  "p50": 10453.0,
+  "p95": 51873.3
+ },
+ "p95_ms_by_each_1000_documents_done": [
+  674.5,
+  203.3,
+  239.7,
+  188.6,
+  178.4,
+  208.6,
+  198.5,
+  134.4,
+  25843.4,
+  757.7
+ ],
+ "bank_file_ms": {
+  "p50": 35281.6,
+  "max": 40704.5
+ },
+ "statuses": {
+  "already_loaded": 201,
+  "being_loaded": 1,
+  "loaded": 20,
+  "waiting": 10000
+ },
+ "errors": 0,
+ "errors_by_kind": {},
+ "first_error": null,
+ "deadlocks": 0,
+ "machine": {
+  "before_start": {
+   "waited_s": 0,
+   "waited_for": [],
+   "load_1m_at_start": 2.49
+  },
+  "during_run": {
+   "cores": 10,
+   "samples": 51,
+   "load_1m": {
+    "mean": 8.6,
+    "max": 10.2
+   },
+   "cpu_percent_of_all_cores": {
+    "mean": 30.6,
+    "max": 74.0
+   }
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1"
+   ]
+  }
+ },
+ "checks": {
+  "advices_missing": 0,
+  "advices_not_sent_but_present": 0,
+  "advices": 10000,
+  "advices_applied": 10000,
+  "credits": 10000,
+  "credits_applied": 10000,
+  "payments": 10000,
+  "lines": 25036,
+  "lines_expected": 25036,
+  "bank_files_loaded": 20,
+  "left_waiting_or_held": 0,
+  "lost": 0,
+  "duplicates": 0,
+  "payments_short": 0,
+  "lines_short": 0
+ },
+ "wrong_answers_to_resends": 0,
+ "passed": true,
+ "label": "fix"
+}
