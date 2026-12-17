@@ -93,3 +93,24 @@ def test_an_unknown_partner_rejects_the_file(world):
     _empty_payments(conn)
     out = rf.load(conn, text.replace("HKeHE ", "HKeHF ", 1), "unknown.txt")
     assert out["status"] == "rejected" and "unknown partner" in out["reason"]
+
+
+def test_a_file_resent_while_its_first_copy_is_still_loading_is_not_called_rejected(world):
+    """Same root cause as the bank-file loader (decision 150, 80 workers): any earlier run that had not succeeded,
+    including one still running in another worker, was answered previously_rejected."""
+    import hashlib
+
+    conn, text, _, _ = world
+    _empty_payments(conn)
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    dv = conn.execute("""INSERT INTO dataset_version (dataset_key, file_name, sha256, license, data_origin)
+                         VALUES (%s, 'first.txt', %s, 'simulated remittance in a fixed-width layout',
+                                 'real_anchored_generated') RETURNING dataset_version_id""",
+                      (rf.DATASET_KEY, sha)).fetchone()[0]
+    run = conn.execute("""INSERT INTO ingestion_run (dataset_version_id, contract_name, contract_version, code_version,
+                                                     status, scope)
+                          VALUES (%s, %s, %s, 'test', 'running', '{}') RETURNING run_id""",
+                       (dv, rf.CONTRACT, rf.CONTRACT_VERSION)).fetchone()[0]          # another worker, mid-load
+    assert rf.load(conn, text, "again.txt")["status"] == "being_loaded"
+    conn.execute("UPDATE ingestion_run SET status = 'succeeded', finished_at = now() WHERE run_id = %s", (run,))
+    assert rf.load(conn, text, "again.txt")["status"] == "already_loaded"

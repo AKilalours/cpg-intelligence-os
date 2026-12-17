@@ -2928,6 +2928,11 @@ stay as they are.
 bank re-send raced its original and was answered `being_loaded`. CPU 31% mean, load 8.6 mean. Throughput at 80
 is still below 40 workers' 13,103: the 2-CPU Postgres VM, not the races, is the ceiling.
 
+**The same fix in the fixed-width remittance loader (2026-12-17).** `remittance_fixed.load` had the bank loader's
+pattern: any earlier run of the same file that had not succeeded, including one still running, was answered
+`previously_rejected`. It now answers `being_loaded` for a running copy, like `load_bank_file`; a test that sets
+up the mid-load state failed on the old code. This loader was not part of the load test; no new measurement.
+
 ## 151. Live per-store features from a local stream, read "as of" a date for training (rule written 2026-12-17, before any code)
 
 **The question.** Can the same per-store numbers be served live as POS data streams in, and read back for any
