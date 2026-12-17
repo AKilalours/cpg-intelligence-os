@@ -61,7 +61,7 @@ Engineers and finance practitioners are invited to [test it in 15 minutes](TESTI
 Reports appear here exactly as written.
 
 **Akil, Software / AI engineer**: public copy in a desktop browser, 2026-12-13, all five tasks done.
-Usefulness 4.5 / 5, trust 4.5 / 5. Full report: [issue #50](https://github.com/AKilalours/cpg-intelligence-os/issues/50).
+Usefulness 4 / 5, trust 3 / 5. Full report: [issue #50](https://github.com/AKilalours/cpg-intelligence-os/issues/50).
 
 https://github.com/user-attachments/assets/f604140a-4798-4e19-b2ac-9f0eed854aca
 
