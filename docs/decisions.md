@@ -2841,3 +2841,34 @@ repeated email): **0** became payments, each held or rejected with its reason.
 quirks (other funds types, debit detail, multi-currency groups) are refused rather than read. DMARC is taken from
 the receiving server's Authentication-Results header, so it is only as good as that server. The sender domain list
 is entered by a person; nothing here reads email from a live mailbox. The payments are simulated.
+
+## 150. Many retailers at once: a load test of document ingestion (rule written 2026-12-16, before any measurement)
+
+**The question.** What happens when every retailer sends at the same moment? The document path is decision 149's:
+each retailer emails remittance advices (one email, one CSV of invoice lines), the bank sends files of the matching
+credits, and only an advice and a credit that agree become a payment with its lines.
+
+**The load.** 20 simulated retailers x 500 emailed advices = **10,000 documents**, plus the bank's 20 files that
+carry their 10,000 credits (500 each). Mixed in: 200 exact re-sends of advices (2%) and 2 re-sent bank files, as a
+mail server or bank retry would send them. All 10,222 items are queued at one instant in a seeded random order
+(seed 150) and taken by a pool of workers, each with its own database connection, calling the code as it is
+today (`cash_intake.load_email` / `load_bank_file`). Nothing is retried: an error is recorded, not hidden.
+Simulated retailers, invoices and amounts; a fresh empty database built by the migrations; one laptop.
+
+**Pass or fail, checked afterwards by SQL on the tables, not by the loader's own answers.**
+- **Zero lost**: every one of the 10,000 advices has its row, every one of the 10,000 credits has its row, and
+  every advice is `applied` to a payment with nothing left waiting or held.
+- **Zero duplicates**: exactly 10,000 payments (one per retailer and reference), exactly the expected number of
+  remittance lines with no line twice, the re-sent advices and files adding nothing.
+- No worker error.
+
+**Reported.** Documents per minute (the 10,000 advices over the wall time of the whole burst); the 50th and 95th
+percentile time per document (from a worker picking it up to its call returning) and from arrival (the shared
+instant) to done; service time by each successive 1,000 documents, to show whether it slows as tables grow;
+deadlocks and errors by kind.
+
+**What broke first.** Scored first at **20 workers** (one per retailer). If that passes, the same load runs once
+each at **40 and then 80 workers** on a fresh database, stopping at the first level where any check fails or an
+error appears; that level, its first error and its cause are the answer. If nothing fails up to 80 (Postgres here
+allows 100 connections), the answer is the first limit seen: where throughput stopped rising, and why. Every run
+is reported, including failures; a fix, if one is made, is a separate labelled run, not a replacement.
