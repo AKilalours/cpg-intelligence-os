@@ -190,7 +190,9 @@ def load(conn: psycopg.Connection, text: str, file_name: str, origin: str = "rea
             prior = conn.execute("""SELECT r.status FROM ingestion_run r JOIN dataset_version v USING (dataset_version_id)
                                     WHERE v.dataset_key = %s AND v.sha256 = %s ORDER BY r.run_id DESC LIMIT 1""",
                                  (DATASET_KEY, sha)).fetchone()
-            status = "already_loaded" if prior and prior[0] == "succeeded" else "previously_rejected"
+            # A copy still loading in another worker is not a rejection (decision 150; same fix as load_bank_file).
+            status = {"succeeded": "already_loaded", "running": "being_loaded"}.get(prior[0] if prior else "",
+                                                                                   "previously_rejected")
             return {"status": status, "sha256": sha, "payments": 0, "lines": 0, "quarantined": 0}
         dv = dv[0]
         run = conn.execute("""INSERT INTO ingestion_run (dataset_version_id, contract_name, contract_version, code_version,
