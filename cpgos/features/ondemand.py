@@ -33,6 +33,9 @@ from cpgos.stream import features as F
 KNOWN_AFTER = timedelta(days=9)        # decision 142: a week of sales is known from its start + 9 days
 TTL_S = 24 * 3600
 BUDGET_S = 0.25
+BACKOFF_FIRST_S, BACKOFF_CAP_S = 1, 300  # decision 154: after a failure wait 1, 2, 4 ... s, at most 5 minutes
+WARM_TIMEOUT_S = 10                      # warm-up waits this long per year, not the call budget
+WARM_EVERY_S = 24 * 3600
 VIEWS = ("forecast", "cashapp")
 
 
@@ -58,6 +61,12 @@ def save_snapshot(conn: psycopg.Connection, key: str, payload, fetched_at: datet
                         VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING""",
                      (source, key, fetched_at, Jsonb(payload), sha))
     return True
+
+
+def latest_snapshot(conn: psycopg.Connection, key: str, as_of: datetime, source: str = H.SOURCE):
+    """(fetched_at, payload) of the latest payload fetched at or before `as_of`, or None."""
+    return conn.execute("""SELECT fetched_at, payload FROM external_feature_snapshot WHERE source = %s AND key = %s
+                           AND fetched_at <= %s ORDER BY fetched_at DESC LIMIT 1""", (source, key, as_of)).fetchone()
 
 
 def snapshot_as_of(conn: psycopg.Connection, key: str, as_of: datetime, source: str = H.SOURCE):
@@ -175,6 +184,27 @@ def training_read(conn: psycopg.Connection, view: str, entity_id: int, day: date
 
 # ---- serving -----------------------------------------------------------------------------------------------------
 
+class Backoff:
+    """A circuit breaker for the API (decision 154). Example: a failure at 10:00:00 closes the API to calls until
+    10:00:01; a second failure in a row then closes it for 2 s, then 4 s, and so on, never more than 5 minutes."""
+
+    def __init__(self, first_s: float = BACKOFF_FIRST_S, cap_s: float = BACKOFF_CAP_S):
+        self.first_s, self.cap_s, self.failures, self.until = first_s, cap_s, 0, None
+
+    def open(self, now: datetime) -> bool:
+        """True while the API must not be called."""
+        return self.until is not None and now < self.until
+
+    def failure(self, now: datetime) -> float:
+        wait = min(self.cap_s, self.first_s * 2 ** self.failures)
+        self.failures += 1
+        self.until = now + timedelta(seconds=wait)
+        return wait
+
+    def success(self) -> None:
+        self.failures, self.until = 0, None
+
+
 class FeatureServer:
     """One per serving process. `fetch` is the one call a model makes at prediction time."""
 
@@ -188,9 +218,53 @@ class FeatureServer:
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="feature-api")
         self.refresh_errors = 0
+        self.backoff = Backoff()
+        self._stop = threading.Event()
+        self._warmer: threading.Thread | None = None
 
     def close(self, wait: bool = False):
+        self._stop.set()
         self._pool.shutdown(wait=wait, cancel_futures=True)
+
+    def warm(self, years=None) -> dict:
+        """Fill the cache before calls need it: fetch each year (waiting up to WARM_TIMEOUT_S, not the call budget);
+        where the API fails, load the latest payload on file. Returns per year where its value came from."""
+        today = self.clock().date()
+        out = {}
+        for y in years or range(today.year - 1, today.year + 2):
+            k = H.key(y)
+            for f in self._start([y]).values():
+                try:
+                    f.result(timeout=WARM_TIMEOUT_S)
+                except (FutureTimeout, Exception):
+                    pass
+            with self._lock:
+                hit = self._mem.get(k)
+            if hit and (self.clock() - hit[0]).total_seconds() < self.ttl_s:
+                out[y] = "api"
+                continue
+            with self.connect() as c:                  # its own connection: warm-up also runs on the schedule thread
+                row = latest_snapshot(c, k, self.clock())
+            with self._lock:
+                if row and (k not in self._mem or self._mem[k][0] < row[0]):
+                    self._mem[k] = (row[0], row[1])
+            out[y] = "on_file" if row else "none"
+        return out
+
+    def start(self, years=None, every_s: float = WARM_EVERY_S) -> dict:
+        """Warm the cache now, before the first call, then again every `every_s` on a background schedule."""
+        first = self.warm(years)
+
+        def loop():
+            while not self._stop.wait(every_s):
+                try:
+                    self.warm(years)
+                except Exception:                    # a failed warm-up must not end the schedule
+                    pass
+
+        self._warmer = threading.Thread(target=loop, name="feature-warm", daemon=True)
+        self._warmer.start()
+        return first
 
     def _refresh(self, year: int):
         """Background: fetch one year, stamp it with the time it arrived, keep it in memory and on file."""
@@ -203,10 +277,12 @@ class FeatureServer:
                 save_snapshot(c, k, payload, at)
             with self._lock:
                 self._mem[k] = (at, payload)
+                self.backoff.success()
             return payload
         except Exception:
             with self._lock:
                 self.refresh_errors += 1
+                self.backoff.failure(self.clock())
             raise
         finally:
             with self._lock:
@@ -216,6 +292,8 @@ class FeatureServer:
         """Start a refresh for each year not fresh in memory; return the futures this call may wait for."""
         mine, now = {}, self.clock()
         with self._lock:
+            if self.backoff.open(now):                 # the API failed recently: serve what we have, do not call it
+                return mine
             for y in years:
                 k = H.key(y)
                 hit = self._mem.get(k)
