@@ -1,0 +1,89 @@
+{
+ "version": "on-demand-1.0.0",
+ "budget_ms": 250.0,
+ "machine": {
+  "waited": {
+   "waited_s": 0,
+   "waited_for": [],
+   "load_1m_at_start": 2.04
+  },
+  "cores": 10,
+  "samples": 21,
+  "load_1m": {
+   "mean": 2.1,
+   "max": 2.2
+  },
+  "cpu_percent_of_all_cores": {
+   "mean": 15.3,
+   "max": 37.1
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1"
+   ]
+  }
+ },
+ "d_cold_real_api": {
+  "forecast": {
+   "ms": 261.48,
+   "api": "missing",
+   "postgres_ms": 18.25
+  },
+  "cashapp": {
+   "ms": 255.71,
+   "api": "missing",
+   "postgres_ms": 3.22
+  }
+ },
+ "a_normal_cache_warm": {
+  "calls": 2000,
+  "p50_ms": 4.93,
+  "p95_ms": 9.64,
+  "max_ms": 14.53,
+  "mean_ms": 5.19,
+  "api": {
+   "fresh": 2000
+  },
+  "by_view": {
+   "forecast": {
+    "calls": 1000,
+    "p50_ms": 4.92,
+    "p95_ms": 5.37,
+    "max_ms": 9.84,
+    "mean_ms": 4.94
+   },
+   "cashapp": {
+    "calls": 1000,
+    "p50_ms": 8.32,
+    "p95_ms": 9.79,
+    "max_ms": 14.53,
+    "mean_ms": 5.45
+   }
+  }
+ },
+ "b_api_slow_5s": {
+  "calls": 500,
+  "p50_ms": 5.38,
+  "p95_ms": 10.36,
+  "max_ms": 264.79,
+  "mean_ms": 7.15,
+  "api": {
+   "stale": 500
+  },
+  "refresh_errors": 0,
+  "passed": true
+ },
+ "c_api_down": {
+  "calls": 500,
+  "p50_ms": 6.36,
+  "p95_ms": 10.7,
+  "max_ms": 16.73,
+  "mean_ms": 7.19,
+  "api": {
+   "stale": 500
+  },
+  "refresh_errors": 614,
+  "passed": true
+ }
+}

@@ -3097,3 +3097,33 @@ week after. Same parameters, seed, rounds and training rows. Baseline: `gbm-1.2.
 decisions do not read them and no accuracy claim is made for it. The forecaster's own history features still come
 from its weekly arrays; the live POS numbers are served with the call but no model reads them (they are simulated
 on the same M5 sales). One laptop, one serving process (the in-memory cache is per process), the shared Docker VM.
+
+**Result (measured once; `reports/on-demand-latency-1.0.0.json`, `reports/on-demand-forecast-1.0.0.json`).**
+Correctness (CI, fake API, no broker): every store and partner on every replayed day, 328 calls, served values equal
+the training read for the same moment, with days where the API was down (served stale) and a day from which it
+answered differently; a payload fetched later did not change an earlier read; 30 random reads did not move when
+every later week, payment and invoice was inflated 1,000 times (rolled back). Two negative controls are caught: a
+live window of 3 weeks instead of 4 (identity test fails) and a training read that sees payloads fetched up to 100
+days later (point-in-time test fails).
+**Latency** of the whole call, on a copy of the database with all 62,400 POS events applied:
+
+| Case | Calls | p50 | p95 | max | API values |
+|---|---|---|---|---|---|
+| (a) normal, cache warm | 2,000 | 4.9 ms | 9.6 ms | 14.5 ms | 2,000 fresh |
+| (b) API answers after 5 s, cache expired | 500 | 5.4 ms | 10.4 ms | 264.8 ms | 500 stale (pass) |
+| (c) API refuses connections, cache expired | 500 | 6.4 ms | 10.7 ms | 16.7 ms | 500 stale (pass) |
+| (d) cold, real API, nothing on file | 1 per view | 261 ms, 256 ms | | | **missing** |
+
+Two findings, reported and not rerun: (d) the real API took longer than the 250 ms budget on a cold start (new TLS
+connection), so the first call of a new process with nothing on file served no holidays; the refresh landed in the
+background and later calls had them. And with the API down every call retried it (614 failed refreshes in 500
+calls): there is no backoff. Laptop CPU 15% mean, load 2.1; the shared 2-CPU Docker VM; no other heavy job.
+**Forecast: the API feature does not improve it; `gbm-1.2.0` stays.** Primary, held-out test weeks (no public
+holiday in CA, TX or WI, as stated before scoring): WRMSSE 0.8536 with holidays against 0.8551 without, paired
+difference -0.0015, 95% interval -0.0046 to +0.0012 (includes zero: no harm, no proven gain). Secondary origins
+(2015-08-17, 2015-10-12, 2015-12-07, 2016-02-01): differences +0.0009, +0.0010, -0.0003, +0.0001, every interval
+includes zero. Holiday weeks only, pooled (121,712 series-origin pairs): scaled error 1.0396 against 1.0403,
+difference -0.0007, interval -0.0051 to +0.0033: not below zero, so the rule says no. The likely reason, as
+expected before scoring: the M5 calendar already gives the model national holidays; state scope and observed dates
+add little. The retrained baseline scored 0.8551 on the test, matching decision 104's 0.855. LightGBM used every
+core during the 220 s run (load 5.4 mean), which is the model itself, not a competing job.
