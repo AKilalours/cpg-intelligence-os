@@ -488,3 +488,31 @@ def test_live_check_fails_on_the_wrong_ocr_or_a_different_read(monkeypatch, caps
     monkeypatch.setattr(httpx, "Client", lambda **kw: FakeServer(engine, misread))
     assert mod.cmd_check(type("Args", (), {"api": "http://server"})()) == code
     assert capsys.readouterr().out.strip().splitlines()[-1].startswith("DONE" if code == 0 else "STOP")
+
+
+# ---------------------------------------------------------------- is the deployed server the measured one?
+
+STALE = {"flow": "live-1.0.0", "engine_version": "cashapp-1.1.0", "ocr": "tesseract-5.3.0-psm3-x2",
+         "rules_model_id": 1, "layout_model_id": 1, "saved_results": 15}   # what the live server said on 2026-12-17
+
+
+def test_the_stale_live_server_fails_the_status_check():
+    problems = live.live_problems(STALE)
+    assert any("Tesseract 5.3" in p for p in problems)
+    assert any("before the OCR check" in p for p in problems)
+    assert any("commit" in p for p in problems)
+
+
+def test_a_redeployed_server_on_the_measured_tesseract_passes():
+    ok = STALE | {"ocr": "tesseract-5.5.0-psm3-x2", "ocr_expected": "5.5", "ocr_problem": None, "commit": "abc123"}
+    assert live.live_problems(ok) == []
+    assert live.live_problems(ok | {"ocr": "tesseract-5.3.0-psm3-x2"})            # right code, wrong OCR still fails
+    assert live.live_problems({"detail": "Not Found"})                             # not the live API at all
+
+
+def test_status_reports_the_commit_render_built(api, monkeypatch):
+    client, live_api = api
+    monkeypatch.setattr(live_api.ocr, "engine_id", lambda: "tesseract-5.5.0-psm3-x2")
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "f837053")
+    s = client.get("/live/status").json()
+    assert s["commit"] == "f837053" and live.live_problems(s) == []
