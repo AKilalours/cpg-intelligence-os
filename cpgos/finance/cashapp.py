@@ -94,11 +94,26 @@ def _load(conn: psycopg.Connection, partner_id: int | None, replay: bool = False
 
 
 def match_all(conn: psycopg.Connection, strategy: str = "full", partner_id: int | None = None,
-              auto_threshold: float = 0.90, replay: bool = False) -> list[Match]:
+              auto_threshold: float = 0.90, replay: bool = False, features=None) -> list[Match]:
+    """features: an on-demand feature server (cpgos.features.ondemand, decision 153). When given, each match carries
+    the partner's warehouse, live and holiday features for its payment date as context for the reviewer. The
+    decisions never read them: no accuracy claim is made for that context."""
     if strategy not in STRATEGIES:
         raise ValueError(f"strategy must be one of {STRATEGIES}")
     lines, invoices = _load(conn, partner_id, replay)
-    return match_lines(lines, invoices, strategy, auto_threshold)
+    matches = match_lines(lines, invoices, strategy, auto_threshold)
+    if features is not None:
+        partner_of = {ln[0]: ln[4] for ln in lines}
+        seen: dict = {}
+        for m in matches:
+            k = (partner_of[m.remittance_line_id], m.payment_date)
+            if k not in seen:
+                r = features.fetch("cashapp", k[0], day=k[1])
+                seen[k] = {"values": {n: (None if v is None else str(v) if not isinstance(v, int) else v)
+                                      for n, v in r["values"].items()},
+                           "api": r["api"], "as_of": r["as_of"].isoformat()}
+            m.explanation["context"] = seen[k]
+    return matches
 
 
 def match_lines(lines, invoices, strategy: str = "full", auto_threshold: float = 0.90) -> list[Match]:

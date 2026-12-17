@@ -36,12 +36,15 @@ class Weekly:
     plan_price: np.ndarray | None = None      # (series, all weeks)
     events: np.ndarray | None = None          # (all weeks, 4): Sporting, Cultural, National, Religious days
     snap: np.ndarray | None = None            # (series, all weeks): SNAP days in the series' state
+    # Public holidays in the series' state per week, from the public API (decision 153). Known in advance.
+    holidays: np.ndarray | None = None        # (series, all weeks)
 
     def upto(self, t: int) -> "Weekly":
         """Only weeks before column t for sales and observed prices. The design code receives this, so the
         test weeks' sales are not there. The plan and calendar stay: they are known before the week."""
         return Weekly(self.units[:, :t].copy(), self.price[:, :t].copy(), self.weeks[:t],
-                      self.item, self.store, self.dept, self.cat, self.plan_price, self.events, self.snap)
+                      self.item, self.store, self.dept, self.cat, self.plan_price, self.events, self.snap,
+                      self.holidays)
 
     @property
     def test_start(self) -> int:
