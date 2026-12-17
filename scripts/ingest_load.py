@@ -29,12 +29,12 @@ sys.path.insert(0, str(ROOT))
 
 import psycopg  # noqa: E402
 
-from cpgos import db  # noqa: E402
+from cpgos import bench, db  # noqa: E402
 from cpgos.ingest import bai2, cash_intake  # noqa: E402
 from cpgos.ingest import email_advice as ea  # noqa: E402
 
 SEED, RETAILERS, PER_RETAILER, RESENT_ADVICES, RESENT_FILES = 150, 20, 500, 200, 2
-VERSION = "ingest-load-1.0.0"
+VERSION = "ingest-load-1.1.0"   # 1.1.0 adds the busy-machine guard and CPU recording (decision 150 addendum)
 DAY = date(2016, 3, 1)
 
 
@@ -154,7 +154,7 @@ def deadlocks(url: str) -> int:
         return c.execute("SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()").fetchone()[0]
 
 
-def run(workers: int) -> dict:
+def run(workers: int, quiet: dict | None = None) -> dict:
     rng = random.Random(SEED)
     docs, lines_expected = build(rng)
     advices = [i for i, d in enumerate(docs) if d[0] == "advice"]
@@ -177,10 +177,11 @@ def run(workers: int) -> dict:
             pending = pool.map_async(_worker, [(url, q, ready, go, t0, tmp.name)] * workers)
             for _ in range(workers):
                 ready.get()                         # every worker connected, documents built
-            t0.value = start = time.time()          # every item "arrives" now
-            go.set()
-            parts = pending.get()
-        wall = time.time() - start
+            with bench.CpuSampler() as cpu:
+                t0.value = start = time.time()      # every item "arrives" now
+                go.set()
+                parts = pending.get()
+                wall = time.time() - start
     Path(tmp.name).unlink()
     res = sorted((r for p in parts for r in p), key=lambda r: r["end"])
     errors = [r for r in res if r["error"]]
@@ -204,6 +205,7 @@ def run(workers: int) -> dict:
         "errors": len(errors), "errors_by_kind": kinds,
         "first_error": None if not errors else min(errors, key=lambda r: r["end"]) | {"name": docs[min(errors, key=lambda r: r["end"])["i"]][1]},
         "deadlocks": deadlocks(url) - d0,
+        "machine": {"before_start": quiet, "during_run": cpu.report(), "docker": bench.docker_context()},
         "checks": checks(url, lines_expected, {hashlib.sha256(docs[i][2]).hexdigest() for i in advices}),
     }
     c = out["checks"]
@@ -226,7 +228,7 @@ def main() -> int:
     if path.exists():
         print(f"already measured ({path.relative_to(ROOT)}); measured once per level")
         return 1
-    out = run(a.workers)
+    out = run(a.workers, bench.wait_until_quiet())
     path.write_text(json.dumps(out, indent=1, default=str))
     print(json.dumps({k: v for k, v in out.items() if k != "first_error"} | {"first_error": out["first_error"]},
                      indent=1, default=str))
