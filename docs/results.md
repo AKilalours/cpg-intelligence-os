@@ -34,6 +34,8 @@ with the uncertainty shown. Where a model lost, it was not shipped, and the page
 
 **Load:** 20 retailers x 500 emailed advices arriving at one instant on a laptop: 6,702 documents per minute, 95th percentile 398 ms per document, 0 lost, 0 duplicates. First to break: at 80 workers a check-then-insert race on re-sent advices returned 3 errors (the unique key kept 0 duplicates) and 2 re-sent bank files were mislabelled "previously rejected"; both fixed, each with a test, and 80 workers then passed with 0 errors and 0 wrong answers; throughput peaked at 40 workers (13,103 per minute). Decision 150.
 
+**Live features:** per-store features updated from a local Redpanda stream equal the as-of training read for the same moment in 1,040 of 1,040 cases, no future week moved a training read (0 of 200), and live features ran 0.065 s behind at the 95th percentile at 1,000 events a second on a laptop. Decision 151.
+
 **Four honest negatives, kept on purpose:**
 - Predicting promotion lift: on 167 real price cuts the ML model's error (1.035) was worse than assuming no lift
   (0.986). The Promotions page shows break-even arithmetic and real evidence instead of a prediction.

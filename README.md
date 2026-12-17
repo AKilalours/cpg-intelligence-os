@@ -44,6 +44,7 @@ https://github.com/user-attachments/assets/2eddfbd0-6059-4274-b1da-e765294af454
 | Learning from reviewer corrections | lines sent to people **62% → 8.5%**, **0** wrong answers accepted; with 5% of people's answers wrong, **0** | one confirmation instead of two: **12** wrong accepted; generated reason text (decision 148) |
 | Bank file and email remittance | **32 of 32** payments rebuilt from a BAI2 bank file and emailed advice, in either order, same lines and matches; **10** planted faults, **0** became payments | files this code wrote plus hand-edited faults, no real bank file (decision 149) |
 | Many retailers at once | 20 retailers x 500 emailed advices at one instant: **6,702** documents per minute, 95% of documents in **398 ms** or less, **0** lost, **0** duplicates | one laptop, 20 workers, 222 re-sends mixed in; at 80 workers two re-send races broke first (3 errors, 0 duplicates); fixed, 80 workers then passed (decision 150) |
+| Live store features | **1,040 of 1,040** live values identical to the training read for the same moment; **0 of 200** training reads moved by future data; **0.065 s** behind (p95) | local Redpanda stream, 62,400 POS events at 1,000 a second, one laptop (decision 151) |
 | Demand forecast | **4.4%** lower error | exponential smoothing, 30,490 series |
 | ARIMA-family baselines | **not shipped**: LightGBM beats AutoARIMA/AutoETS/AutoTheta by 5.3-7.0% | paired, same held-out series |
 | Prophet | **not shipped**: WRMSSE 1.264 vs LightGBM's 0.863 | 3,000 series stratified by demand class, paired |
@@ -549,6 +550,31 @@ exactly one payment with its lines.
   are smoothed averages, so for runs of 45 to 90 seconds they understate short peaks. Before each run the harness
   waited until no other heavy job was running (at 40 workers it waited 6 minutes).
 - Run: `.venv/bin/python scripts/ingest_load.py --workers 20`; reports in `reports/ingest-load-*.json`.
+
+### Live store features: what serving said is what training reads (measured, decision 151)
+
+Example: on 2016-03-16 the latest known POS week is the week of 2016-03-07 (a week is known from its start + 9
+days). Live serving that day reports store 2's units for that week and for its last 4 known weeks. A model trained
+later "as of 2016-03-16" must read exactly those numbers, never the week of 2016-03-14, which arrives a week later.
+
+- **Live:** each store-item week arrives as an event on a local Redpanda stream (Docker, opt-in). A consumer updates
+  each store's features from the events in one transaction per batch and commits its stream position only after.
+  Just before a store's next day of data, it copies the live row into history.
+- **Training:** a separate SQL read recomputes the same features from the POS table for any store and day, using
+  only weeks known by that day. It never reads the live tables.
+
+| Check (62,400 events, 10 stores, 104 weeks, into a copy of the database) | Result |
+|---|---|
+| Live and history values equal to the training read for the same store and day | **1,040 of 1,040** |
+| Training reads changed when every later week was inflated 1,000 times (rolled back) | **0 of 200** |
+| POS table equal to the original, row for row | **62,400 rows, equal** |
+| Whole stream replayed from the start | **0** events applied again, nothing changed |
+| Seconds behind: publish to committed live feature | **0.039 s** p50, **0.065 s** p95, **0.177 s** max |
+
+At 1,000 events a second (the rate tested, not the maximum) the consumer kept pace; laptop CPU 14% on average.
+The same checks run in CI without a broker, including two negative controls: a training read that peeks one week
+ahead, and a wrong live value, are both caught. Simulated POS data on real M5 sales; the existing demand forecaster
+is not rewired to this read. Run: `make stream-setup stream-up live-features-run`.
 
 ## Phase 5 so far: demand forecasting (measured, real data)
 

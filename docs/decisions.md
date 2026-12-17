@@ -2975,3 +2975,18 @@ correctness check fails, the live path is not shipped and the failure is reporte
 become known: a week arriving after a later week for the same store is counted as "late" and reported, not
 handled. The training read is a function and a table any training job can use; the existing demand forecaster
 (trained on M5 daily sales, not this POS feed) is not rewired here.
+
+**Result (measured once, `reports/live-features-1.0.0.json`).** All four checks passed. 62,400 events (10 stores,
+104 weeks) published at 1,000 a second over 62.4 s into a copy of the database:
+1. **1,040 of 1,040** live and history values identical to the training read for the same store and day.
+2. **0 of 200** training reads moved when every later-known week was inflated 1,000 times (then rolled back).
+3. POS table equal to the original, 62,400 rows.
+4. Replay from the start by a new consumer group: 62,400 events re-read, **0** applied again, nothing changed.
+**Seconds behind** (publish to the commit that put the event into the live features): **0.039 s** p50, **0.065 s**
+p95, **0.177 s** max; the consumer kept pace at 997 events a second in 1,052 batches; 0 late events. Laptop CPU 14%
+mean (load 2.6 mean); no other heavy job was running. Before the frozen run, two settings were changed after a
+smoke run on 1,440 events showed about 1 s of lag: the consumer applies a batch in a fixed number of set-based
+statements instead of several per event (it was keeping up with only about 540 events a second), and its fetch
+wait is 10 ms instead of the client's 500 ms default. **Limits:** one laptop, one broker node, simulated POS data
+on real M5 sales, events in the order weeks become known, 1,000 a second is the rate tested and not the maximum.
+The training read is ready for any training job; the existing demand forecaster is not rewired to it.

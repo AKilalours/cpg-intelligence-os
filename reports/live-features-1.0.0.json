@@ -1,0 +1,76 @@
+{
+ "version": "live-features-1.0.0",
+ "events": 62400,
+ "stores": 10,
+ "rate_per_s": 1000,
+ "partitions": 3,
+ "consumer_config": {
+  "auto.offset.reset": "earliest",
+  "enable.auto.commit": false,
+  "fetch.wait.max.ms": 10
+ },
+ "max_batch": 500,
+ "all_applied": true,
+ "applied": 62400,
+ "batches": 1052,
+ "published_s": 62.4,
+ "wall_s": 62.6,
+ "consumer_events_per_s": 996.7,
+ "seconds_behind": {
+  "p50": 0.039,
+  "p95": 0.065,
+  "max": 0.177,
+  "mean": 0.039
+ },
+ "late_events": 0,
+ "checks": {
+  "1_same_values_same_moment": {
+   "compared": 1040,
+   "identical": 1040,
+   "mismatches": [],
+   "mismatch_count": 0
+  },
+  "2_no_future_data": {
+   "pairs": 200,
+   "moved": 0,
+   "examples": []
+  },
+  "3_pos_table_equal": {
+   "rows": 62400,
+   "expected": 62400,
+   "equal": true
+  },
+  "4_replay_changes_nothing": {
+   "events_reread": 62400,
+   "applied_again": 0,
+   "unchanged": true
+  }
+ },
+ "machine": {
+  "before_start": {
+   "waited_s": 0,
+   "waited_for": [],
+   "load_1m_at_start": 2.58
+  },
+  "during_run": {
+   "cores": 10,
+   "samples": 61,
+   "load_1m": {
+    "mean": 2.6,
+    "max": 3.1
+   },
+   "cpu_percent_of_all_cores": {
+    "mean": 14.3,
+    "max": 20.5
+   }
+  },
+  "docker": {
+   "vm": "{\"name\":\"default\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":2,\"memory\":4294967296,\"disk\":64424509440,\"runtime\":\"docker\"}",
+   "running_containers": [
+    "cpg-intelligence-os-db-1",
+    "cpg-intelligence-os-redpanda-1"
+   ]
+  }
+ },
+ "passed": true
+}
